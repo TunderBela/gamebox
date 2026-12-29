@@ -1,1 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dusk &amp; Dawn</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Georgia,'Times New Roman',serif;background:#0b1024;color:#f1e9da;min-height:100vh;display:flex;justify-content:center;padding:16px;transition:background-color .6s}
+main{width:100%;max-width:430px;text-align:center}
+h1{font-size:2.6rem;letter-spacing:2px;margin:18px 0 4px;color:#ffd58a;text-shadow:0 0 18px rgba(255,170,60,.45)}
+h2{font-size:1.25rem;color:#ffd58a;margin-bottom:8px}
+h3{font-size:1rem;margin:14px 0 6px;color:#ffd58a}
+p{line-height:1.45}
+.muted{color:#b9b3c9;font-size:.9rem}
+button,select{font:inherit;color:#f1e9da;background:#1b1f38;border:1px solid #6b5a3c;border-radius:8px;padding:10px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:#ffd58a}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #7fd4ff;outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.stack{display:flex;flex-direction:column;gap:10px;margin:22px auto 0;max-width:280px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.hidden{display:none!important}
+#hud{display:flex;justify-content:space-between;gap:6px;margin:10px 0;font-size:.95rem}
+#hud div{flex:1;background:rgba(10,12,28,.65);border:1px solid #4d4463;border-radius:8px;padding:6px 2px}
+#board{display:grid;gap:6px;background:rgba(10,12,28,.6);padding:10px;border-radius:12px;margin-bottom:10px}
+.cell{aspect-ratio:1;position:relative;padding:2px;background:#171a2e;border:2px solid #34324d;border-radius:8px;min-width:0}
+.cell svg{width:100%;height:100%;display:block}
+.glass{fill:#232742;stroke:#8b7a5a;stroke-width:2;transition:fill .25s}
+.flame{opacity:0;transform-origin:20px 30px;transition:opacity .25s,transform .25s}
+.cell.lit{background:#3a2a1c;box-shadow:0 0 14px rgba(255,166,50,.65)}
+.cell.lit .glass{fill:#6b4520}
+.cell.lit .flame{opacity:1}
+.cell.half .glass{fill:#3c3036}
+.cell.half .flame{opacity:.75;transform:scale(.45)}
+.cell.stuck{border-style:dashed;border-color:#b0673c;cursor:not-allowed}
+.cell.fixed{border-color:#9aa0b8;border-width:4px;cursor:default}
+.cell.target{outline:3px dashed #ff5d73;outline-offset:1px;animation:blink 1s infinite}
+.badge{position:absolute;top:0;right:3px;font:bold .85rem sans-serif;color:#9fe3ff;text-shadow:0 0 3px #000}
+@keyframes blink{50%{outline-color:transparent}}
+#warning{min-height:1.4em;color:#ff8b9b;margin-bottom:8px}
+#legend{margin-top:10px;font-size:.85rem;color:#d6d0e4;text-align:left;line-height:1.6}
+#overlay{position:fixed;inset:0;background:rgba(4,6,16,.82);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+#modal{background:#141830;border:1px solid #6b5a3c;border-radius:14px;padding:18px;width:100%;max-width:390px;max-height:90vh;overflow:auto}
+#modal .row{margin-top:16px}
+#modal ul{text-align:left;padding-left:18px;line-height:1.5}
+label{display:flex;gap:10px;align-items:center;text-align:left;padding:5px 0}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td{padding:3px;border-bottom:1px solid #333052}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <section id="menu">
+    <h1>Dusk &amp; Dawn</h1>
+    <p class="muted">The lamplighter's week</p>
+    <div class="stack">
+      <button id="btn-new">New Game</button>
+      <button id="btn-continue">Continue</button>
+      <button id="btn-goal"></button>
+      <button id="btn-sound"></button>
+      <button id="btn-scores">High Scores</button>
+      <button id="btn-info">How to play</button>
+    </div>
+  </section>
 
+  <section id="game" class="hidden">
+    <h2 id="level-title"></h2>
+    <p id="goal-text" class="muted"></p>
+    <div id="hud">
+      <div>Time<br><b id="time"></b></div>
+      <div>Moves<br><b id="moves"></b></div>
+      <div id="gas-box">Gas<br><b id="gas"></b></div>
+    </div>
+    <p id="warning" role="status"></p>
+    <div id="board"></div>
+    <div class="row">
+      <button id="btn-undo"></button>
+      <button id="btn-reset">Reset</button>
+      <button id="btn-help">Rules</button>
+      <button id="btn-menu">Menu</button>
+    </div>
+    <div id="legend"></div>
+  </section>
+</main>
+<div id="overlay" class="hidden"><div id="modal" role="dialog" aria-modal="true"></div></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SAVE = 'dd-save', SCORES = 'dd-scores', PREFS = 'dd-prefs';
+const URCHIN_EVERY = 5, URCHIN_MAX = 3;
+const UNDO_COST = 25, ECHO_COST = 60;
+
+/* Storage can be blocked: the game then keeps data only while the page is open. */
+const memory = {};
+function load(key) {
+  try { const v = localStorage.getItem(key); if (v) return JSON.parse(v); } catch (e) {}
+  return memory[key] || null;
+}
+function store(key, value) {
+  memory[key] = value;
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+function drop(key) {
+  delete memory[key];
+  try { localStorage.removeItem(key); } catch (e) {}
+}
+
+let prefs = load(PREFS) || { goal: 'dusk', sound: true };
+let game = null;
+let ticking = false, lastTick = 0;
+
+/* ---------- Story levels: [size, scramble length, extras] ---------- */
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const STORY = [
+  [4,4,{}], [5,6,{}],
+  [5,6,{stuck:3}], [5,8,{stuck:4}],
+  [5,6,{x:3}], [5,8,{x:5}],
+  [5,6,{wet:2}], [5,8,{wet:3,stuck:2}],
+  [5,7,{fixed:3}], [5,9,{fixed:3,x:3}],
+  [5,7,{row:1,col:1}], [5,9,{row:1,col:1,both:1,stuck:2}],
+  [5,7,{urchin:1}], [5,9,{urchin:1,wet:2,x:3}]
+];
+
+const TYPES = {
+  stuck: ['⊘', 'Rusty tap: cannot be pressed, only changed by other lamps'],
+  x:     ['✕', 'Changes itself and its diagonal neighbours'],
+  wet:   ['≋', 'Wet wick: needs two changes to reach your goal'],
+  fixed: ['★', 'Fixed lamp: always as it should be, never changes'],
+  row:   ['↔', 'Changes its whole row'],
+  col:   ['↕', 'Changes its whole column'],
+  both:  ['✛', 'Changes its whole row and column']
+};
+
+/* ---------- Puzzle logic ----------
+   value 0 = lamp is at the goal. Each change adds 1 (mod 2, or mod 3 for a wet wick). */
+const mod = (p, i) => p.types[i] === 'wet' ? 3 : 2;
+const pressable = (p, i) => p.types[i] !== 'stuck' && p.types[i] !== 'fixed';
+
+function affected(p, i) {
+  const n = p.size, r = Math.floor(i / n), c = i % n, type = p.types[i], out = [];
+  for (let j = 0; j < n * n; j++) {
+    const dr = Math.abs(Math.floor(j / n) - r), dc = Math.abs(j % n - c);
+    let hit;
+    if (type === 'x') hit = dr === dc && dr <= 1;
+    else if (type === 'row') hit = dr === 0;
+    else if (type === 'col') hit = dc === 0;
+    else if (type === 'both') hit = dr === 0 || dc === 0;
+    else hit = dr + dc <= 1;
+    if (hit && p.types[j] !== 'fixed') out.push(j);
+  }
+  return out;
+}
+function apply(p, values, i) {
+  affected(p, i).forEach(j => values[j] = (values[j] + 1) % mod(p, j));
+}
+function shuffled(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* Shortest solution when every lamp has two states (Gaussian elimination over GF(2)). */
+function shortest(p, values) {
+  const vars = values.map((_, i) => i).filter(i => pressable(p, i));
+  const effects = vars.map(v => new Set(affected(p, v)));
+  const rows = [];
+  values.forEach((v, cell) => {
+    if (p.types[cell] === 'fixed') return;
+    const row = effects.map(e => e.has(cell) ? 1 : 0);
+    row.push(v);
+    rows.push(row);
+  });
+  const pivots = [];
+  for (let col = 0, r = 0; col < vars.length && r < rows.length; col++) {
+    const found = rows.findIndex((row, k) => k >= r && row[col]);
+    if (found < 0) continue;
+    [rows[r], rows[found]] = [rows[found], rows[r]];
+    rows.forEach((row, k) => {
+      if (k !== r && row[col]) rows[k] = row.map((x, m) => x ^ rows[r][m]);
+    });
+    pivots.push(col);
+    r++;
+  }
+  const free = vars.map((_, i) => i).filter(i => !pivots.includes(i));
+  if (free.length > 16) return null;
+  let best = null;
+  for (let mask = 0; mask < (1 << free.length); mask++) {
+    const sol = new Array(vars.length).fill(0);
+    free.forEach((col, k) => sol[col] = (mask >> k) & 1);
+    pivots.forEach((col, r) => {
+      let bit = rows[r][vars.length];
+      free.forEach(f => bit ^= rows[r][f] & sol[f]);
+      sol[col] = bit;
+    });
+    const presses = vars.filter((_, i) => sol[i]);
+    if (!best || presses.length < best.length) best = presses;
+  }
+  return best;
+}
+
+const isLit = (value, goal) => goal === 'dusk' ? value === 0 : value !== 0;
+const isHalf = (p, values, i) => p.types[i] === 'wet' && values[i] === 2;
+function gasCost(values, goal) {
+  const lit = values.filter(v => isLit(v, goal)).length;
+  return lit * 2 > values.length ? 2 : 1;
+}
+/* Gas used by the par solution, pressing the thriftiest switch first. */
+function parGas(p, values, presses, goal) {
+  const v = values.slice(), left = presses.slice();
+  let gas = 0;
+  while (left.length) {
+    gas += gasCost(v, goal);
+    let bestK = 0, bestLit = Infinity;
+    left.forEach((sw, k) => {
+      const t = v.slice();
+      apply(p, t, sw);
+      const lit = t.filter(x => isLit(x, goal)).length;
+      if (lit < bestLit) { bestLit = lit; bestK = k; }
+    });
+    apply(p, v, left.splice(bestK, 1)[0]);
+  }
+  return gas;
+}
+
+/* Scrambles backwards from the solved board, so every puzzle is solvable. */
+function makePuzzle(size, steps, extras, goal) {
+  for (;;) {
+    const p = { size, types: new Array(size * size).fill(''), urchin: !!extras.urchin };
+    const spots = shuffled([...p.types.keys()]);
+    Object.keys(TYPES).forEach(t => {
+      for (let k = 0; k < (extras[t] || 0); k++) p.types[spots.pop()] = t;
+    });
+    const all = [...p.types.keys()].filter(i => pressable(p, i));
+    const special = shuffled(all.filter(i => ['x','row','col','both'].includes(p.types[i])));
+    const first = special.slice(0, 1);
+    const chosen = first.concat(shuffled(all.filter(i => !first.includes(i)))).slice(0, steps);
+    const values = new Array(size * size).fill(0);
+    chosen.forEach(sw => affected(p, sw).forEach(j => values[j] = (values[j] + mod(p, j) - 1) % mod(p, j)));
+    if (values.every(v => v === 0)) continue;
+    const solution = p.types.includes('wet') ? chosen : (shortest(p, values) || chosen);
+    if (solution.length < Math.min(3, steps)) continue;
+    p.start = values;
+    p.par = solution.length;
+    p.parGas = parGas(p, values, solution, goal);
+    return p;
+  }
+}
+
+/* ---------- Game flow ---------- */
+function freshAttempt() {
+  Object.assign(game, {
+    values: game.puzzle.start.slice(), moves: 0, gas: 0, time: 0,
+    undos: 0, history: [], target: null, visits: 0, done: false,
+    counts: {}, debt: {}, echoes: 0
+  });
+}
+function startStory(level, total, goal) {
+  const [size, steps, extras] = STORY[level];
+  game = { mode: 'story', goal, level, total, puzzle: makePuzzle(size, steps, extras, goal) };
+  freshAttempt();
+  openGame();
+}
+function startSandbox(config) {
+  const n = config.size;
+  const steps = Math.max(3, Math.round(n * n * [0.2, 0.32, 0.48][config.difficulty]));
+  const count = n < 4 ? 1 : 2;
+  const extras = {};
+  config.extras.forEach(e => {
+    if (e === 'line') { extras.row = 1; extras.col = 1; if (n > 4) extras.both = 1; }
+    else if (e === 'urchin') extras.urchin = 1;
+    else extras[e] = count;
+  });
+  game = { mode: 'sandbox', goal: prefs.goal, config, puzzle: makePuzzle(n, steps, extras, prefs.goal) };
+  freshAttempt();
+  openGame();
+}
+function save() {
+  if (game && !game.done) store(SAVE, game);
+}
+
+function openGame() {
+  closeModal();
+  $('menu').classList.add('hidden');
+  $('game').classList.remove('hidden');
+  const p = game.puzzle, story = game.mode === 'story';
+  $('level-title').textContent = story
+    ? `${DAYS[Math.floor(game.level / 2)]} · Lamp round ${game.level % 2 + 1}` : 'Sandbox';
+  $('goal-text').textContent = (game.goal === 'dusk' ? 'Dusk: light every lamp.' : 'Dawn: put out every lamp.')
+    + (story ? ` Par ${p.par}.` : '');
+  $('gas-box').classList.toggle('hidden', !story);
+
+  const board = $('board');
+  board.innerHTML = '';
+  board.style.gridTemplateColumns = `repeat(${p.size},1fr)`;
+  p.types.forEach((type, i) => {
+    const b = document.createElement('button');
+    b.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><path class="glass" d="M10 10H30L27 33H13Z"/>'
+      + '<path d="M8 10L20 3L32 10ZM12 33H28V37H12Z" fill="#8b7a5a"/>'
+      + '<g class="flame"><path d="M20 13C27 21 27 30 20 30S13 21 20 13Z" fill="#ffa62b"/>'
+      + '<path d="M20 20C23 24 23 29 20 29S17 24 20 20Z" fill="#fff2b0"/></g></svg>'
+      + (type ? `<span class="badge">${TYPES[type][0]}</span>` : '');
+    b.addEventListener('click', () => press(i));
+    board.appendChild(b);
+  });
+
+  const used = [...new Set(p.types.filter(Boolean))];
+  $('legend').innerHTML = used.map(t => `<div><b>${TYPES[t][0]}</b> ${TYPES[t][1]}</div>`).join('')
+    + (p.urchin ? '<div><b style="color:#ff8b9b">┅</b> Urchin: the dashed lamp is pressed for you soon</div>' : '');
+  ticking = true;
+  lastTick = Date.now();
+  render();
+  save();
+}
+
+const where = i => `row ${Math.floor(i / game.puzzle.size) + 1}, column ${i % game.puzzle.size + 1}`;
+
+function render() {
+  const p = game.puzzle;
+  [...$('board').children].forEach((b, i) => {
+    const lit = isLit(game.values[i], game.goal), half = isHalf(p, game.values, i), type = p.types[i];
+    b.className = 'cell' + (half ? ' half' : lit ? ' lit' : '')
+      + (type === 'stuck' || type === 'fixed' ? ' ' + type : '')
+      + (game.target === i ? ' target' : '');
+    b.setAttribute('aria-label', `${where(i)}: ${half ? 'smouldering' : lit ? 'lit' : 'out'}`
+      + (type ? `. ${TYPES[type][1]}` : ''));
+  });
+  $('moves').textContent = game.moves;
+  $('gas').textContent = game.gas;
+  $('btn-undo').textContent = `Undo (${2 - game.undos})`;
+  $('btn-undo').disabled = game.undos >= 2 || !game.history.length || game.done;
+  $('warning').textContent = game.target === null ? '' :
+    `Urchin! He presses ${where(game.target)} in ${URCHIN_EVERY - game.moves % URCHIN_EVERY} move(s).`;
+  renderTime();
+  sky();
+}
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function renderTime() { $('time').textContent = clock(game.time); }
+
+/* The sky brightens with the number of burning lamps. */
+function sky() {
+  let share = prefs.goal === 'dusk' ? 0.15 : 0.85;
+  if (game && !$('game').classList.contains('hidden'))
+    share = game.values.filter(v => isLit(v, game.goal)).length / game.values.length;
+  const from = [7, 10, 26], to = [80, 52, 78];
+  document.body.style.backgroundColor =
+    `rgb(${from.map((c, i) => Math.round(c + (to[i] - c) * share)).join(',')})`;
+}
+
+function press(i) {
+  if (game.done || !pressable(game.puzzle, i)) return;
+  game.history.push({ values: game.values.slice(), moves: game.moves, gas: game.gas,
+                      target: game.target, visits: game.visits, echoes: game.echoes || 0,
+                      counts: { ...game.counts }, debt: { ...game.debt } });
+  if (game.history.length > 2) game.history.shift();
+
+  if (game.mode === 'story') game.gas += gasCost(game.values, game.goal);
+  game.moves++;
+  countEcho(i);
+  const wasLit = isLit(game.values[i], game.goal);
+  apply(game.puzzle, game.values, i);
+  sound(wasLit ? 'out' : 'light');
+
+  if (game.values.every(v => v === 0)) return win();
+  if (game.puzzle.urchin) urchin();
+  render();
+  if (game.values.every(v => v === 0)) return win();
+  save();
+}
+
+/* Presses of one switch that add up to no change are wasted, in any order. */
+const cycle = (p, i) => {
+  const mods = new Set(affected(p, i).map(j => mod(p, j)));
+  return mods.size === 2 ? 6 : [...mods][0];
+};
+function countEcho(i) {
+  game.counts = game.counts || {};
+  game.debt = game.debt || {};
+  if (game.debt[i]) { game.debt[i]--; return; } // putting the urchin's press right is free
+  game.counts[i] = ((game.counts[i] || 0) + 1) % cycle(game.puzzle, i);
+  if (game.counts[i] === 0) game.echoes = (game.echoes || 0) + 1;
+}
+
+function urchin() {
+  const step = game.moves % URCHIN_EVERY;
+  if (step === URCHIN_EVERY - 2 && game.visits < URCHIN_MAX) {
+    const options = [...game.values.keys()].filter(i => pressable(game.puzzle, i));
+    game.target = shuffled(options)[0];
+    sound('warn');
+  } else if (step === 0 && game.target !== null) {
+    apply(game.puzzle, game.values, game.target);
+    game.debt = game.debt || {};
+    game.debt[game.target] = (game.debt[game.target] || 0) + 1;
+    game.target = null;
+    game.visits++;
+    sound('warn');
+  }
+}
+
+function undo() {
+  if (game.done || game.undos >= 2 || !game.history.length) return;
+  Object.assign(game, game.history.pop());
+  game.undos++;
+  render();
+  save();
+}
+
+function score() {
+  const p = game.puzzle, ratio = (a, b) => Math.min(1, a / b);
+  const points = 400 * ratio(p.par + game.visits, game.moves)
+    + 300 * ratio(p.parGas + game.visits, game.gas)
+    + 300 * ratio(10 + p.par * 4, Math.max(1, game.time))
+    - UNDO_COST * game.undos - ECHO_COST * (game.echoes || 0);
+  return Math.max(100, Math.round(points));
+}
+
+function win() {
+  game.done = true;
+  game.target = null;
+  ticking = false;
+  render();
+  sound('win');
+  if (game.mode === 'sandbox') {
+    drop(SAVE);
+    modal(`<h2>Round complete</h2><p>${game.moves} moves in ${clock(game.time)}.</p>`,
+      [['New puzzle', () => startSandbox(game.config)], ['Menu', showMenu]]);
+    return;
+  }
+  const points = score(), total = game.total + points, level = game.level, goal = game.goal;
+  const scores = load(SCORES) || {};
+  const s = scores[goal] || (scores[goal] = { levels: {}, weeks: [] });
+  s.levels[level] = Math.max(points, s.levels[level] || 0);
+  const last = level === STORY.length - 1;
+  if (last) s.weeks = s.weeks.concat(total).sort((a, b) => b - a).slice(0, 5);
+  store(SCORES, scores);
+
+  // Save the next level at once, so Continue never replays a finished one.
+  if (last) drop(SAVE);
+  else {
+    const [size, steps, extras] = STORY[level + 1];
+    const next = { mode: 'story', goal, level: level + 1, total, puzzle: makePuzzle(size, steps, extras, goal),
+                   moves: 0, gas: 0, time: 0, undos: 0, history: [], target: null, visits: 0, done: false,
+                   counts: {}, debt: {}, echoes: 0 };
+    next.values = next.puzzle.start.slice();
+    store(SAVE, next);
+  }
+  const text = `<h2>${last ? 'The week is over!' : 'Round complete'}</h2>
+    <p>Moves: ${game.moves} (par ${game.puzzle.par + game.visits})<br>Gas: ${game.gas} (par ${game.puzzle.parGas + game.visits})<br>
+    Time: ${clock(game.time)}<br>Undos: ${game.undos} (−${UNDO_COST * game.undos})<br>
+    Back-and-forth: ${game.echoes || 0} (−${ECHO_COST * (game.echoes || 0)})</p>
+    <h3>${points} points</h3><p>Week total: ${total}</p>`;
+  modal(text, last ? [['Menu', showMenu]]
+    : [['Next round', () => { game = load(SAVE); openGame(); }], ['Menu', showMenu]]);
+}
+
+/* ---------- Menu and dialogs ---------- */
+function modal(html, buttons) {
+  ticking = false;
+  $('modal').innerHTML = html + '<div class="row"></div>';
+  const row = $('modal').lastElementChild;
+  buttons.forEach(([label, action]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.addEventListener('click', () => { closeModal(); action(); });
+    row.appendChild(b);
+  });
+  $('overlay').classList.remove('hidden');
+  row.firstElementChild.focus();
+}
+function closeModal() { $('overlay').classList.add('hidden'); }
+function resume() {
+  if (game && !game.done && !$('game').classList.contains('hidden')) {
+    ticking = true;
+    lastTick = Date.now();
+  }
+}
+
+function showMenu() {
+  if (game) save();
+  ticking = false;
+  $('game').classList.add('hidden');
+  $('menu').classList.remove('hidden');
+  $('btn-continue').disabled = !load(SAVE);
+  $('btn-goal').textContent = prefs.goal === 'dusk' ? '🌆 Dusk  ◉──  Dawn' : 'Dusk  ──◉  Dawn 🌅';
+  $('btn-goal').setAttribute('aria-label', `Goal: ${prefs.goal}. Press to switch.`);
+  $('btn-sound').textContent = `Sound: ${prefs.sound ? 'on' : 'off'}`;
+  sky();
+}
+
+function newGame() {
+  const choose = () => modal('<h2>New Game</h2><p class="muted">Story: 14 rounds, scored.<br>Sandbox: your own rules, no score.</p>',
+    [['Story Mode', () => { drop(SAVE); game = null; startStory(0, 0, prefs.goal); }],
+     ['Sandbox', sandboxSetup], ['Cancel', () => {}]]);
+  if (load(SAVE))
+    modal('<h2>Overwrite saved game?</h2><p>Your unfinished game will be lost.</p>',
+      [['Keep it', () => {}], ['Overwrite', choose]]);
+  else choose();
+}
+
+function sandboxSetup() {
+  const extras = [['stuck','Rusty taps'],['x','X-shaped lamps'],['wet','Wet wicks'],
+    ['fixed','Fixed lamps'],['line','Row and column lamps'],['urchin','The urchin']];
+  modal('<h2>Sandbox</h2><label>Board <select id="sb-size">'
+    + [3,4,5,6].map(n => `<option value="${n}"${n === 5 ? ' selected' : ''}>${n} × ${n}</option>`).join('')
+    + '</select></label><label>Difficulty <select id="sb-diff"><option value="0">Easy</option>'
+    + '<option value="1" selected>Normal</option><option value="2">Hard</option></select></label>'
+    + extras.map(([k, name]) => `<label><input type="checkbox" value="${k}"> ${name}</label>`).join(''),
+    [['Start', () => {
+      const config = {
+        size: +$('sb-size').value,
+        difficulty: +$('sb-diff').value,
+        extras: [...$('modal').querySelectorAll('input:checked')].map(x => x.value)
+      };
+      drop(SAVE);
+      game = null;
+      startSandbox(config);
+    }], ['Cancel', () => {}]]);
+}
+
+function info() {
+  modal(`<h2>How to play</h2><ul>
+    <li><b>Dusk:</b> light every lamp. <b>Dawn:</b> put them all out.</li>
+    <li>Pressing a lamp changes it and the lamps above, below, left and right.</li>
+    <li>Special lamps carry a mark, explained under the board.</li>
+    <li><b>Gas</b> is used on every move: 2 units if more than half the lamps are burning, otherwise 1.</li>
+    <li>You get 2 undos per round. Reset restarts the same puzzle, with time and gas at zero.</li>
+    <li><b>Score:</b> up to 400 for moves, 300 for gas, 300 for time. At least 100.</li>
+    <li>An undo costs ${UNDO_COST} points. Pressing a lamp back and forth costs ${ECHO_COST}, plus the extra moves and gas.</li>
+    <li>The urchin comes at most ${URCHIN_MAX} times a round, and warns you 2 moves ahead.</li></ul>`,
+    [['Close', resume]]);
+}
+
+function highScores() {
+  const scores = load(SCORES) || {};
+  const block = goal => {
+    const s = scores[goal];
+    if (!s) return `<h3>${goal === 'dusk' ? 'Dusk' : 'Dawn'}</h3><p class="muted">No scores yet.</p>`;
+    const rounds = Object.keys(s.levels).map(k => `<tr><td>${DAYS[Math.floor(k / 2)]} ${k % 2 + 1}</td><td>${s.levels[k]}</td></tr>`).join('');
+    return `<h3>${goal === 'dusk' ? 'Dusk' : 'Dawn'}</h3><p>Best weeks: ${s.weeks.join(', ') || 'none yet'}</p><table>${rounds}</table>`;
+  };
+  modal('<h2>High Scores</h2>' + block('dusk') + block('dawn'), [['Close', () => {}]]);
+}
+
+/* ---------- Sound ---------- */
+let audio = null;
+function sound(kind) {
+  if (!prefs.sound) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const notes = { light: [330, 495], out: [260, 170], warn: [180, 180], win: [392, 494, 587, 784] }[kind];
+    notes.forEach((freq, k) => {
+      const t = audio.currentTime + k * (kind === 'win' ? 0.13 : 0.06);
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      osc.type = kind === 'warn' ? 'square' : 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(kind === 'warn' ? 0.05 : 0.12, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + 0.2);
+    });
+  } catch (e) {}
+}
+
+/* ---------- Events ---------- */
+$('btn-new').onclick = newGame;
+$('btn-continue').onclick = () => { const s = load(SAVE); if (s) { game = s; openGame(); } };
+$('btn-goal').onclick = () => { prefs.goal = prefs.goal === 'dusk' ? 'dawn' : 'dusk'; store(PREFS, prefs); showMenu(); };
+$('btn-sound').onclick = () => { prefs.sound = !prefs.sound; store(PREFS, prefs); showMenu(); sound('light'); };
+$('btn-scores').onclick = highScores;
+$('btn-info').onclick = info;
+$('btn-help').onclick = info;
+$('btn-undo').onclick = undo;
+$('btn-reset').onclick = () => { freshAttempt(); openGame(); };
+$('btn-menu').onclick = showMenu;
+
+setInterval(() => {
+  const now = Date.now();
+  if (ticking && !document.hidden) { game.time += (now - lastTick) / 1000; renderTime(); }
+  lastTick = now;
+}, 250);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); lastTick = Date.now(); });
+window.addEventListener('pagehide', save);
+
+showMenu();
+</script>
+</body>
+</html>
