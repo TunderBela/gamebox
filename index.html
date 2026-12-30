@@ -24,10 +24,11 @@
   #filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
   .chip{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 12px;font-size:.82rem}
   .chip[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--bg)}
-  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:22px}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:22px}
+  @media (max-width:560px){#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.body{padding:10px 10px 12px}h2{font-size:.98rem}}
   .card{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:transform .15s,box-shadow .15s}
   .card:hover,.card:focus-within{transform:translateY(-3px);box-shadow:0 14px 30px rgba(0,0,0,.14)}
-  .cover{aspect-ratio:4/3;background:var(--soft);display:grid;place-items:center}
+  .cover{aspect-ratio:2/3;background:var(--soft);display:grid;place-items:center}
   .cover img{width:100%;height:100%;object-fit:cover;display:block}
   .cover span{font-size:3rem;font-weight:900;letter-spacing:.04em;opacity:.55}
   .body{display:flex;flex-direction:column;gap:8px;padding:14px 16px 16px;flex:1}
@@ -63,7 +64,7 @@
 //
 //  folder    folder of the game (required)
 //  title     name on the card (required)
-//  cover     image path, 4:3, e.g. "duskanddawn/cover.png" ("" = drawn placeholder)
+//  cover     image path, 2:3, e.g. "duskanddawn/cover.png" ("" = drawn placeholder)
 //  desc      one short sentence
 //  genre     one word: "Puzzle", "Action", ...
 //  tags      up to 4: ["retro", "chess"]
@@ -71,7 +72,7 @@
 //  scoreKey  localStorage key holding the best score as a plain number ("" = none)
 
 const GAMES = [
-  { folder: "duskanddawn",        title: "Dusk and Dawn",          cover: "", desc: "", genre: "", tags: [], controls: "", scoreKey: "" },
+  { folder: "duskanddawn",        title: "Dusk & Dawn",            cover: "duskanddawn/cover.png", desc: "Light the street lamps at dusk, put them out at dawn.", genre: "Puzzle", tags: ["logic", "lights out", "story mode"], controls: "Mouse · Touch", scoreKey: "" },
   { folder: "sparksentinel",      title: "Spark Sentinel",         cover: "", desc: "", genre: "", tags: [], controls: "", scoreKey: "" },
   { folder: "t700",               title: "T700",                   cover: "", desc: "", genre: "", tags: [], controls: "", scoreKey: "" },
   { folder: "theballsoftherings", title: "The Balls of the Rings", cover: "", desc: "", genre: "", tags: [], controls: "", scoreKey: "" }
