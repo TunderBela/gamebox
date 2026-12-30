@@ -1,400 +1,175 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GAMEBOX</title>
-  <style>
-    :root {
-      --bg: #fdfbf7;
-      --surface: #ffffff;
-      --surface-alt: #f4f1ea;
-      --text: #1e2433;
-      --muted: #5c6578;
-      --border: #e5dfd3;
-      --accent: #3b6ef6;
-      --accent-soft: #eaf0ff;
-      --accent-hover: #2957d4;
-      --badge-mint: #e3f6ec;
-      --badge-mint-text: #1c6b45;
-      --badge-sun: #fff3d6;
-      --badge-sun-text: #8c5b00;
-      --cover-radius: 10px;
-      --card-radius: 16px;
-      --shadow: 0 8px 24px rgba(30, 36, 51, 0.06);
-      --shadow-hover: 0 14px 32px rgba(30, 36, 51, 0.11);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-
-    .container {
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 28px 20px 56px;
-    }
-
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding-bottom: 24px;
-      margin-bottom: 32px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .brand-group {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
-    .brand-logo {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 8px 14px;
-      border-radius: 12px;
-      background: var(--surface);
-      border: 2px solid var(--text);
-      font-weight: 900;
-      letter-spacing: 0.08em;
-      font-size: 1.05rem;
-      box-shadow: 3px 3px 0 var(--text);
-    }
-
-    .brand-subtitle {
-      margin: 0;
-      font-size: 0.92rem;
-      color: var(--muted);
-    }
-
-    .controls {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .lang-label {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--muted);
-    }
-
-    select.lang-select {
-      appearance: none;
-      background-color: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 34px 8px 12px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
-        linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-      background-position: calc(100% - 16px) calc(50% - 2px),
-        calc(100% - 11px) calc(50% - 2px);
-      background-size: 5px 5px, 5px 5px;
-      background-repeat: no-repeat;
-    }
-
-    select.lang-select:focus {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    .hero {
-      margin-bottom: 32px;
-    }
-
-    .hero h1 {
-      margin: 0 0 8px;
-      font-size: clamp(1.75rem, 3.5vw, 2.35rem);
-      letter-spacing: -0.02em;
-    }
-
-    .hero p {
-      margin: 0;
-      max-width: 62ch;
-      color: var(--muted);
-      font-size: 1rem;
-    }
-
-    .games-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 24px;
-    }
-
-    .game-card {
-      display: flex;
-      flex-direction: column;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--card-radius);
-      padding: 16px;
-      box-shadow: var(--shadow);
-      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-    }
-
-    .game-card:hover {
-      transform: translateY(-3px);
-      box-shadow: var(--shadow-hover);
-      border-color: #cfc7b8;
-    }
-
-    .cover-link {
-      display: block;
-      text-decoration: none;
-      margin-bottom: 14px;
-    }
-
-    .cover-box {
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      border-radius: var(--cover-radius);
-      overflow: hidden;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-    }
-
-    .cover-box img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    .placeholder-art {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 16px;
-      text-align: center;
-      font-weight: 700;
-      font-size: 0.95rem;
-    }
-
-    .placeholder-art.theme-sky {
-      background: linear-gradient(135deg, #e7f0ff 0%, #dceaff 100%);
-      color: #244b9e;
-    }
-
-    .placeholder-art.theme-sun {
-      background: linear-gradient(135deg, #fff4d8 0%, #ffe7b3 100%);
-      color: #7c5100;
-    }
-
-    .placeholder-art.theme-mint {
-      background: linear-gradient(135deg, #e2f7ec 0%, #ccefd9 100%);
-      color: #185c3b;
-    }
-
-    .placeholder-art.theme-peach {
-      background: linear-gradient(135deg, #ffece2 0%, #ffd9c7 100%);
-      color: #873b1b;
-    }
-
-    .placeholder-tag {
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.75);
-    }
-
-    .game-title {
-      margin: 0 0 6px;
-      font-size: 1.15rem;
-      font-weight: 700;
-    }
-
-    .game-title a {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    .game-title a:hover {
-      color: var(--accent);
-    }
-
-    .game-desc {
-      margin: 0 0 18px;
-      color: var(--muted);
-      font-size: 0.94rem;
-      flex-grow: 1;
-    }
-
-    .card-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding-top: 12px;
-      border-top: 1px solid var(--surface-alt);
-    }
-
-    .folder-pill {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.78rem;
-      color: var(--muted);
-      background: var(--surface-alt);
-      padding: 4px 8px;
-      border-radius: 7px;
-    }
-
-    .play-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      text-decoration: none;
-      background: var(--accent);
-      color: #ffffff;
-      font-weight: 600;
-      font-size: 0.88rem;
-      padding: 8px 14px;
-      border-radius: 10px;
-      transition: background-color 0.15s ease;
-    }
-
-    .play-btn:hover {
-      background: var(--accent-hover);
-    }
-
-    footer {
-      margin-top: 48px;
-      padding-top: 20px;
-      border-top: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 0.88rem;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 12px;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>GAMEBOX</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-4%200%2056%2056%22%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2242%22%20height%3D%2250%22%20rx%3D%229%22%20fill%3D%22%231e2433%22/%3E%3Crect%20x%3D%229%22%20y%3D%229%22%20width%3D%2230%22%20height%3D%2222%22%20rx%3D%224%22%20fill%3D%22%23f7d84a%22/%3E%3Cpath%20d%3D%22M20%2013q-4%200-4%203.500t-3%203.500q3%200%203%203.500t4%203.500M28%2013q4%200%204%203.500t3%203.500q-3%200-3%203.500t-4%203.500%22%20fill%3D%22none%22%20stroke%3D%22%231e2433%22%20stroke-width%3D%222.600%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M13%2036h5v4h4v5h-4v4h-5v-4H9v-5h4z%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2236%22%20cy%3D%2239%22%20r%3D%223.200%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2229.500%22%20cy%3D%2245.500%22%20r%3D%223.200%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
+<style>
+  :root{--bg:#fdfbf7;--card:#fff;--soft:#f2eee6;--text:#1e2433;--muted:#5c6578;--line:#e5dfd3;--accent:#2f5fe0}
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#12151d;--card:#1a1f2a;--soft:#252b38;--text:#eef0f5;--muted:#a3abbd;--line:#2e3545;--accent:#8aabff}
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 56px}
+  header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:28px;padding-bottom:22px;border-bottom:1px solid var(--line)}
+  h1{display:flex;align-items:center;gap:12px;margin:0;font:900 1.7rem/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em}
+  h1 svg{width:44px;height:52px}
+  h1 b{margin-left:4px;padding:2px 7px;border:3px solid var(--text);border-radius:8px;box-shadow:3px 3px 0 #f7d84a}
+  input,button{font:inherit;color:inherit}
+  #search{padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+  #filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+  .chip{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 12px;font-size:.82rem}
+  .chip[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--bg)}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:22px}
+  .card{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:transform .15s,box-shadow .15s}
+  .card:hover,.card:focus-within{transform:translateY(-3px);box-shadow:0 14px 30px rgba(0,0,0,.14)}
+  .cover{aspect-ratio:4/3;background:var(--soft);display:grid;place-items:center}
+  .cover img{width:100%;height:100%;object-fit:cover;display:block}
+  .cover span{font-size:3rem;font-weight:900;letter-spacing:.04em;opacity:.55}
+  .body{display:flex;flex-direction:column;gap:8px;padding:14px 16px 16px;flex:1}
+  h2{margin:0;font-size:1.12rem}
+  h2 a{color:inherit;text-decoration:none}
+  h2 a::after{content:"";position:absolute;inset:0}
+  p{margin:0;color:var(--muted);font-size:.92rem}
+  .genre{font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .tags .chip{position:relative;z-index:1;color:var(--muted)}
+  .tags .chip[aria-pressed="true"]{color:var(--bg)}
+  .meta{display:flex;justify-content:space-between;gap:10px;margin-top:auto;font-size:.8rem;color:var(--muted)}
+  #empty{color:var(--muted)}
+  @media (prefers-reduced-motion:reduce){.card{transition:none}.card:hover,.card:focus-within{transform:none}}
+</style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="brand-group">
-        <div class="brand-logo">GAMEBOX</div>
-        <p class="brand-subtitle">Browser JavaScript Games Collection</p>
-      </div>
+<div class="wrap">
+  <header>
+    <h1><svg viewBox="0 0 48 56" aria-hidden="true"><rect x="3" y="3" width="42" height="50" rx="9" fill="var(--text)"/><rect x="9" y="9" width="30" height="22" rx="4" fill="#f7d84a"/><path d="M20 13q-4 0-4 3.500t-3 3.500q3 0 3 3.500t4 3.500M28 13q4 0 4 3.500t3 3.500q-3 0-3 3.500t-4 3.500" fill="none" stroke="#1e2433" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 36h5v4h4v5h-4v4h-5v-4H9v-5h4z" fill="var(--bg)"/><circle cx="36" cy="39" r="3.200" fill="var(--bg)"/><circle cx="29.500" cy="45.500" r="3.200" fill="var(--bg)"/></svg><span>GAME<b>BOX</b></span></h1>
+    <input id="search" type="search" placeholder="Search games" aria-label="Search games" hidden>
+  </header>
+  <main>
+    <nav id="filters" aria-label="Filters" hidden></nav>
+    <div id="grid"></div>
+    <p id="empty" hidden>No games match.</p>
+    <noscript>GAMEBOX needs JavaScript.</noscript>
+  </main>
+</div>
 
-      <div class="controls">
-        <label class="lang-label" for="language-select">Language</label>
-        <select id="language-select" class="lang-select" aria-label="Select language">
-          <option value="en" selected>English</option>
-        </select>
-      </div>
-    </header>
+<script>
+// Edit this list when you add or change a game.
+//
+//  folder    folder of the game (required)
+//  title     name on the card (required)
+//  cover     image path, 4:3, e.g. "duskanddawn/cover.png" ("" = drawn placeholder)
+//  desc      one short sentence
+//  genre     one word: "Puzzle", "Action", ...
+//  tags      up to 4: ["retro", "chess"]
+//  controls  e.g. "Keyboard · Touch"
+//  scoreKey  localStorage key holding the best score as a plain number ("" = none)
 
-    <main>
-      <section class="hero">
-        <h1>Pick a game and play</h1>
-        <p>
-          A light, friendly collection of small browser games built with JavaScript.
-          Each game runs from its own folder.
-        </p>
-      </section>
+const GAMES = [
+  { folder: "duskanddawn",        title: "Dusk and Dawn",          cover: "", desc: "", genre: "", tags: [], controls: "", scoreKey: "" },
+  { folder: "sparksentinel",      title: "Spark Sentinel",         cover: "", desc: "", genre: "", tags: [], controls: "", scoreKey: "" },
+  { folder: "t700",               title: "T700",                   cover: "", desc: "", genre: "", tags: [], controls: "", scoreKey: "" },
+  { folder: "theballsoftherings", title: "The Balls of the Rings", cover: "", desc: "", genre: "", tags: [], controls: "", scoreKey: "" }
+];
 
-      <section id="games-grid" class="games-grid" aria-label="Games list"></section>
-    </main>
+  // Controls appear only once the collection is big enough to need them.
+  const GENRES_FROM = 8, SEARCH_FROM = 15;
+  const HUES = [222, 38, 150, 16, 275, 190];
+  const $ = id => document.getElementById(id);
+  let active = null; // { type: "genre" | "tag", value }
 
-    <footer>
-      <span>GAMEBOX — Hosted on GitHub Pages</span>
-      <span>Placeholder collection ready for your folders</span>
-    </footer>
-  </div>
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
 
-  <script>
-    const GAMES = [
-      {
-        title: "Store Closed",
-        description: "You leave the store last, but the light went crazy.",
-        folder: "./storeclosed/",
-        cover: "",
-        theme: "theme-sky",
-        tag: "puzzle"
-      },
-      {
-        title: "Game Title Two",
-        description: "Short placeholder description of a puzzle, grid, or arcade experiment in its own folder.",
-        folder: "./game-2/",
-        cover: "",
-        theme: "theme-sun",
-        tag: "Placeholder 02"
-      },
-      {
-        title: "Game Title Three",
-        description: "Short placeholder description for another standalone JavaScript mini-game or challenge.",
-        folder: "./game-3/",
-        cover: "",
-        theme: "theme-mint",
-        tag: "Placeholder 03"
-      },
-      {
-        title: "Game Title Four",
-        description: "Short placeholder description ready to be replaced when your next game folder is added.",
-        folder: "./game-4/",
-        cover: "",
-        theme: "theme-peach",
-        tag: "Placeholder 04"
-      }
-    ];
+  function chip(type, value) {
+    const b = el("button", "chip", value);
+    b.type = "button";
+    b.setAttribute("aria-pressed", !!active && active.type === type && active.value === value);
+    b.onclick = () => {
+      const same = active && active.type === type && active.value === value;
+      active = same ? null : { type, value };
+      render();
+    };
+    return b;
+  }
 
-    const grid = document.getElementById("games-grid");
+  function bestScore(key) {
+    if (!key) return null;
+    try {
+      const raw = localStorage.getItem(key);
+      return raw !== null && raw.trim() !== "" && Number.isFinite(Number(raw)) ? Number(raw) : null;
+    } catch { return null; }
+  }
 
-    GAMES.forEach((game) => {
-      const card = document.createElement("article");
-      card.className = "game-card";
+  function card(game, index) {
+    const node = el("article", "card");
+    const cover = el("div", "cover");
+    const placeholder = () => {
+      const initials = game.title.split(/\s+/).filter(w => !/^(of|the|and)$/i.test(w)).map(w => w[0]).join("").slice(0, 3);
+      cover.style.background = `hsl(${HUES[index % HUES.length]} 60% 55% / .28)`;
+      cover.replaceChildren(el("span", "", initials.toUpperCase()));
+    };
+    if (game.cover) {
+      const img = el("img");
+      img.alt = "";
+      img.loading = "lazy";
+      img.onerror = placeholder;
+      img.src = game.cover;
+      cover.append(img);
+    } else placeholder();
 
-      const coverContent = game.cover
-        ? `<img src="${game.cover}" alt="${game.title} cover" />`
-        : `<div class="placeholder-art ${game.theme}">
-             <span class="placeholder-tag">${game.tag}</span>
-             <span>${game.title}</span>
-           </div>`;
+    const body = el("div", "body");
+    if (game.genre) body.append(el("div", "genre", game.genre));
+    const title = el("h2");
+    const link = el("a", "", game.title);
+    link.href = `./${game.folder}/`;
+    title.append(link);
+    body.append(title);
+    if (game.desc) body.append(el("p", "", game.desc));
+    if (game.tags.length) {
+      const tags = el("div", "tags");
+      game.tags.slice(0, 4).forEach(t => tags.append(chip("tag", t)));
+      body.append(tags);
+    }
+    const best = bestScore(game.scoreKey);
+    if (game.controls || best !== null) {
+      const meta = el("div", "meta");
+      meta.append(el("span", "", game.controls), el("span", "", best === null ? "" : `Best: ${best}`));
+      body.append(meta);
+    }
+    node.append(cover, body);
+    return node;
+  }
 
-      card.innerHTML = `
-        <a class="cover-link" href="${game.folder}">
-          <div class="cover-box">
-            ${coverContent}
-          </div>
-        </a>
-        <h2 class="game-title"><a href="${game.folder}">${game.title}</a></h2>
-        <p class="game-desc">${game.description}</p>
-        <div class="card-footer">
-          <span class="folder-pill">${game.folder}</span>
-          <a class="play-btn" href="${game.folder}">Play</a>
-        </div>
-      `;
+  function render() {
+    const q = $("search").value.trim().toLowerCase();
+    const genres = GAMES.length >= GENRES_FROM ? [...new Set(GAMES.map(g => g.genre).filter(Boolean))] : [];
+    const chips = genres.map(g => chip("genre", g));
+    if (active && active.type === "tag") chips.push(chip("tag", active.value));
+    $("filters").replaceChildren(...chips);
+    $("filters").hidden = !chips.length;
 
-      grid.appendChild(card);
-    });
-  </script>
+    const cards = GAMES.map((g, i) => ({ g, i })).filter(({ g }) =>
+      (!active || (active.type === "genre" ? g.genre === active.value : g.tags.includes(active.value))) &&
+      (!q || [g.title, g.desc, g.genre, ...g.tags].join(" ").toLowerCase().includes(q))
+    ).map(({ g, i }) => card(g, i));
+    $("grid").replaceChildren(...cards);
+    $("empty").hidden = cards.length > 0;
+  }
+
+  $("search").hidden = GAMES.length < SEARCH_FROM;
+  $("search").oninput = render;
+  window.addEventListener("pageshow", render); // refreshes best scores after "Back"
+  render();
+</script>
 </body>
 </html>
