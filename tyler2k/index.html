@@ -1,1 +1,1950 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tyler 2K - Polyomino Puzzle</title>
+    <style>
+        /* Alap reset és rendszer betűtípusok (0 külső függőség) */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
 
+        html, body {
+            width: 100%;
+            height: 100%;
+            min-height: 100vh;
+            background-color: #0b1120;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* ==================== FŐKÉPERNYŐ (MENÜ) ==================== */
+        #menu-screen {
+            width: 100%;
+            height: 100%;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: radial-gradient(circle at top, #1e293b 0%, #0b1120 75%);
+            overflow-y: auto;
+        }
+
+        .menu-card {
+            width: 100%;
+            max-width: 440px;
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid #334155;
+            border-radius: 24px;
+            padding: 24px 22px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+        }
+
+        /* Zászlós nyelvválasztó (Angol, Magyar, Lengyel) */
+        .lang-bar {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .lang-btn {
+            background: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 14px;
+            padding: 7px 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.6;
+            transition: transform 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .lang-btn:hover {
+            opacity: 0.9;
+            border-color: #64748b;
+        }
+
+        .lang-btn.active {
+            opacity: 1;
+            border-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.18);
+            transform: scale(1.08);
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+        }
+
+        .flag-svg {
+            width: 34px;
+            height: 22px;
+            border-radius: 4px;
+            display: block;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+        }
+
+        /* Cím */
+        .title-wrap {
+            text-align: center;
+            margin-bottom: 14px;
+        }
+
+        .color-dots {
+            display: inline-flex;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .color-dots span {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+
+        .game-title {
+            font-size: 2.4rem;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #f43f5e 0%, #f59e0b 30%, #10b981 60%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            color: #38bdf8;
+        }
+
+        /* Rövid játékszabály (max 3 sor) */
+        .rules-box {
+            background: rgba(30, 41, 59, 0.75);
+            border: 1px solid #334155;
+            border-radius: 16px;
+            padding: 12px 14px;
+            margin-bottom: 18px;
+            text-align: center;
+        }
+
+        .rules-text {
+            font-size: 0.85rem;
+            line-height: 1.4;
+            color: #cbd5e1;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        /* Beállítások */
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #94a3b8;
+            margin-bottom: 6px;
+        }
+
+        .grid-select {
+            width: 100%;
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: #f8fafc;
+            font-size: 0.95rem;
+            font-weight: 700;
+            padding: 11px 14px;
+            border-radius: 14px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .grid-select:focus {
+            border-color: #38bdf8;
+        }
+
+        .obs-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .obs-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #94a3b8;
+            font-size: 0.85rem;
+            font-weight: 700;
+            padding: 10px 6px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .obs-btn.active {
+            background: rgba(99, 102, 241, 0.25);
+            border-color: #818cf8;
+            color: #e0e7ff;
+        }
+
+        /* Gombok 3D stílusa */
+        .btn-3d {
+            cursor: pointer;
+            border: none;
+            font-family: inherit;
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
+        }
+
+        .btn-3d:hover {
+            filter: brightness(1.08);
+        }
+
+        .btn-3d:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+        }
+
+        .btn-generate {
+            width: 100%;
+            margin-top: 6px;
+            padding: 15px;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #2563eb 0%, #4f46e5 50%, #7c3aed 100%);
+            color: #ffffff;
+            font-size: 1.05rem;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        /* ==================== JÁTÉKTÉR ==================== */
+        #game-screen {
+            width: 100%;
+            height: 100%;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(circle at center, #131c31 0%, #070b14 100%);
+            overflow: hidden;
+        }
+
+        .top-bar {
+            flex: 0 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 10px 14px;
+            background: rgba(15, 23, 42, 0.95);
+            border-bottom: 1px solid #1e293b;
+            z-index: 10;
+        }
+
+        .bar-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hud-btn {
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #f1f5f9;
+            padding: 7px 12px;
+            border-radius: 11px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .hud-btn-primary {
+            background: #4f46e5;
+            border-color: #6366f1;
+            color: #ffffff;
+        }
+
+        .hud-btn-amber {
+            background: #d97706;
+            border-color: #f59e0b;
+            color: #ffffff;
+        }
+
+        .hud-btn-emerald {
+            background: #059669;
+            border-color: #10b981;
+            color: #ffffff;
+        }
+
+        .iso-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            padding: 3px 6px;
+            border-radius: 11px;
+        }
+
+        .iso-angle {
+            font-family: monospace;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #94a3b8;
+            padding: 0 4px;
+        }
+
+        .board-area {
+            flex: 1 1 auto;
+            min-height: 240px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .status-pill {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid #334155;
+            padding: 5px 14px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #cbd5e1;
+            z-index: 5;
+        }
+
+        #canvas-wrapper {
+            flex: 1 1 auto;
+            width: 100%;
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            touch-action: none;
+        }
+
+        #game-canvas {
+            display: block;
+            cursor: pointer;
+        }
+
+        .piece-controls {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid #334155;
+            padding: 6px 12px;
+            border-radius: 14px;
+            z-index: 5;
+        }
+
+        /* Alsó elemválasztó tálca */
+        .tray-footer {
+            flex: 0 0 auto;
+            background: #0f172a;
+            border-top: 1px solid #1e293b;
+            padding: 10px 12px;
+        }
+
+        #piece-tray {
+            max-width: 960px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+            min-height: 76px;
+        }
+
+        #piece-tray::-webkit-scrollbar {
+            height: 6px;
+        }
+        #piece-tray::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 999px;
+        }
+
+        .tray-item {
+            flex: 0 0 auto;
+            min-width: 66px;
+            min-height: 66px;
+            padding: 8px;
+            border-radius: 16px;
+            background: #1e293b;
+            border: 2px solid #334155;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+        }
+
+        .tray-item.selected {
+            border-color: #ffffff;
+            background: #27354f;
+            transform: scale(1.06);
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+        }
+
+        .tray-item.placed {
+            opacity: 0.35;
+            background: #0b1120;
+            border-color: #1e293b;
+        }
+
+        .tray-check {
+            position: absolute;
+            bottom: 3px;
+            right: 6px;
+            font-size: 11px;
+            font-weight: 900;
+            color: #34d399;
+        }
+
+        /* Győzelmi modális ablak */
+        #victory-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.84);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 50;
+        }
+
+        .victory-card {
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 24px;
+            padding: 28px 24px;
+            max-width: 360px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.75);
+        }
+
+        .win-stats {
+            display: flex;
+            justify-content: space-around;
+            background: #1e293b;
+            border-radius: 16px;
+            padding: 12px;
+            margin: 18px 0;
+        }
+
+        #error-banner {
+            position: fixed;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            background: #991b1b;
+            color: #fecaca;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==================== FŐKÉPERNYŐ ==================== -->
+    <div id="menu-screen">
+        <div class="menu-card">
+            <!-- Nyelvválasztó (Csak zászlók: Angol, Magyar, Lengyel) -->
+            <div class="lang-bar" role="group" aria-label="Language Selector">
+                <button type="button" id="lang-en" class="lang-btn" title="English" aria-label="English">
+                    <svg class="flag-svg" viewBox="0 0 60 36" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="60" height="36" fill="#012169"/>
+                        <path d="M0,0 L60,36 M60,0 L0,36" stroke="#ffffff" stroke-width="7"/>
+                        <path d="M0,0 L60,36 M60,0 L0,36" stroke="#C8102E" stroke-width="4"/>
+                        <path d="M30,0 V36 M0,18 H60" stroke="#ffffff" stroke-width="11"/>
+                        <path d="M30,0 V36 M0,18 H60" stroke="#C8102E" stroke-width="6.5"/>
+                    </svg>
+                </button>
+                <button type="button" id="lang-hu" class="lang-btn active" title="Magyar" aria-label="Magyar">
+                    <svg class="flag-svg" viewBox="0 0 60 36" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="60" height="12" y="0" fill="#CE2939"/>
+                        <rect width="60" height="12" y="12" fill="#FFFFFF"/>
+                        <rect width="60" height="12" y="24" fill="#477050"/>
+                    </svg>
+                </button>
+                <button type="button" id="lang-pl" class="lang-btn" title="Polski" aria-label="Polski">
+                    <svg class="flag-svg" viewBox="0 0 60 36" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="60" height="18" y="0" fill="#FFFFFF"/>
+                        <rect width="60" height="18" y="18" fill="#DC143C"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Cím -->
+            <div class="title-wrap">
+                <div class="color-dots">
+                    <span style="background:#ef4444;"></span>
+                    <span style="background:#f59e0b;"></span>
+                    <span style="background:#10b981;"></span>
+                    <span style="background:#3b82f6;"></span>
+                </div>
+                <h1 class="game-title">TYLER 2K</h1>
+            </div>
+
+            <!-- Rövid játékszabály (max 3 sor) -->
+            <div class="rules-box">
+                <p id="ui-rules" class="rules-text">
+                    Töltsd ki a teljes játéktáblát az összes színes elemmel átfedés nélkül! Kerüld ki a fix akadályokat, forgasd vagy tükrözd az elemeket a tökéletes illeszkedéshez.
+                </p>
+            </div>
+
+            <!-- Grid méret menü (3x3 - 10x10) -->
+            <div class="form-group">
+                <label for="grid-size-select" id="ui-grid-label" class="form-label">Pálya mérete (3×3 – 10×10)</label>
+                <select id="grid-size-select" class="grid-select">
+                    <option value="3">3 × 3 (Mini)</option>
+                    <option value="4">4 × 4 (Kezdő)</option>
+                    <option value="5" selected>5 × 5 (Klasszikus)</option>
+                    <option value="6">6 × 6 (Haladó)</option>
+                    <option value="7">7 × 7 (Kihívás)</option>
+                    <option value="8">8 × 8 (Mester)</option>
+                    <option value="9">9 × 9 (Profi)</option>
+                    <option value="10">10 × 10 (Nagymester)</option>
+                </select>
+            </div>
+
+            <!-- Fix mezők (Obstacles) opció -->
+            <div class="form-group">
+                <span id="ui-obstacles-label" class="form-label">Fix mezők (Akadályok)</span>
+                <div class="obs-grid">
+                    <button type="button" data-obs="none" class="obs-btn">Nincs</button>
+                    <button type="button" data-obs="few" class="obs-btn active">Kevés</button>
+                    <button type="button" data-obs="medium" class="obs-btn">Közepes</button>
+                </div>
+            </div>
+
+            <!-- Generálás gomb -->
+            <button type="button" id="btn-generate" class="btn-3d btn-generate">Generálás</button>
+        </div>
+    </div>
+
+    <!-- ==================== JÁTÉKTÉR ==================== -->
+    <div id="game-screen" class="hidden">
+        <!-- Felső vezérlősáv -->
+        <header class="top-bar">
+            <div class="bar-group">
+                <button type="button" id="btn-back-menu" class="btn-3d hud-btn">← <span id="ui-btn-menu">Menü</span></button>
+                <span id="hud-grid-info" style="font-size:0.8rem; font-weight:800; color:#94a3b8;">5×5</span>
+            </div>
+
+            <div class="bar-group">
+                <button type="button" id="btn-toggle-view" class="btn-3d hud-btn hud-btn-primary">
+                    <span id="view-icon">🧊</span>
+                    <span id="ui-btn-view">3D Nézet</span>
+                </button>
+
+                <div id="iso-rotate-controls" class="iso-controls hidden">
+                    <button type="button" id="btn-iso-left" class="btn-3d hud-btn" style="padding:4px 8px;" title="Rotate -90° (Q)">↺ 90°</button>
+                    <span id="iso-angle-label" class="iso-angle">0°</span>
+                    <button type="button" id="btn-iso-right" class="btn-3d hud-btn" style="padding:4px 8px;" title="Rotate +90° (E)">90° ↻</button>
+                </div>
+            </div>
+
+            <div class="bar-group">
+                <button type="button" id="btn-hint" class="btn-3d hud-btn hud-btn-amber">💡 <span id="ui-btn-hint">Tipp</span></button>
+                <button type="button" id="btn-clear" class="btn-3d hud-btn">↺ <span id="ui-btn-clear">Törlés</span></button>
+                <button type="button" id="btn-new-puzzle" class="btn-3d hud-btn hud-btn-emerald">✨ <span id="ui-btn-new">Új</span></button>
+            </div>
+        </header>
+
+        <!-- Középső tábla terület -->
+        <main class="board-area">
+            <div class="status-pill">
+                <span id="ui-progress-text">Elemek: 0 / 0</span>
+                <span>•</span>
+                <span id="timer-display" style="font-family:monospace; color:#38bdf8;">00:00</span>
+            </div>
+
+            <div id="canvas-wrapper">
+                <canvas id="game-canvas"></canvas>
+            </div>
+
+            <div class="piece-controls">
+                <button type="button" id="btn-piece-rot-ccw" class="btn-3d hud-btn">↺ <span id="ui-rot-left">-90°</span></button>
+                <button type="button" id="btn-piece-rot-cw" class="btn-3d hud-btn">↻ <span id="ui-rot-right">+90° (R)</span></button>
+                <button type="button" id="btn-piece-flip" class="btn-3d hud-btn">⇄ <span id="ui-flip">Tükröz (F)</span></button>
+            </div>
+        </main>
+
+        <!-- Alsó elemválasztó tálca -->
+        <footer class="tray-footer">
+            <div id="piece-tray"></div>
+        </footer>
+    </div>
+
+    <!-- ==================== GYŐZELMI ABLAK ==================== -->
+    <div id="victory-modal" class="hidden">
+        <div class="victory-card">
+            <div style="font-size:3rem; margin-bottom:8px;">🏆</div>
+            <h2 id="ui-win-title" style="font-size:1.5rem; font-weight:900; margin-bottom:6px;">Pálya teljesítve!</h2>
+            <p id="ui-win-desc" style="font-size:0.88rem; color:#cbd5e1;">Minden mezőt tökéletesen lefedtél!</p>
+
+            <div class="win-stats">
+                <div>
+                    <div id="ui-win-time-label" style="font-size:0.7rem; color:#94a3b8; text-transform:uppercase; font-weight:700;">Idő</div>
+                    <div id="win-time-val" style="font-size:1.15rem; font-weight:900; color:#34d399; font-family:monospace;">00:00</div>
+                </div>
+                <div>
+                    <div id="ui-win-size-label" style="font-size:0.7rem; color:#94a3b8; text-transform:uppercase; font-weight:700;">Méret</div>
+                    <div id="win-size-val" style="font-size:1.15rem; font-weight:900; color:#38bdf8;">5×5</div>
+                </div>
+            </div>
+
+            <button type="button" id="btn-win-next" class="btn-3d btn-generate" style="margin-bottom:10px;">Új pálya generálása</button>
+            <button type="button" id="btn-win-menu" class="btn-3d hud-btn" style="width:100%; justify-content:center; padding:12px;">Főmenü</button>
+        </div>
+    </div>
+
+    <div id="error-banner" class="hidden"></div>
+
+    <script>
+        (function () {
+            "use strict";
+
+            // --- 1. TÖBBNYELVŰ SZÓTÁR (EN, HU, PL) ---
+            const TRANSLATIONS = {
+                en: {
+                    rules: "Fill the entire grid with all colored polyomino pieces without any overlaps! Avoid fixed obstacle blocks, and rotate or flip pieces to make them fit.",
+                    gridLabel: "Grid Size (3×3 – 10×10)",
+                    obstaclesLabel: "Fixed Tiles (Obstacles)",
+                    obsNone: "None",
+                    obsFew: "Few",
+                    obsMedium: "Medium",
+                    generate: "Generate",
+                    menu: "Menu",
+                    view3D: "3D View",
+                    view2D: "2D View",
+                    hint: "Hint",
+                    clear: "Reset",
+                    newGame: "New",
+                    progress: "Pieces",
+                    rotLeft: "-90°",
+                    rotRight: "+90° (R)",
+                    flip: "Flip (F)",
+                    winTitle: "Puzzle Solved!",
+                    winDesc: "You covered every open cell perfectly!",
+                    winTime: "Time",
+                    winSize: "Grid",
+                    winNext: "Generate Next Puzzle",
+                    winMenu: "Back to Menu",
+                    sizeSuffixes: {
+                        3: "3 × 3 (Mini)",
+                        4: "4 × 4 (Starter)",
+                        5: "5 × 5 (Classic)",
+                        6: "6 × 6 (Medium)",
+                        7: "7 × 7 (Challenging)",
+                        8: "8 × 8 (Expert)",
+                        9: "9 × 9 (Master)",
+                        10: "10 × 10 (Grandmaster)"
+                    }
+                },
+                hu: {
+                    rules: "Töltsd ki a teljes játéktáblát az összes színes elemmel átfedés nélkül! Kerüld ki a fix akadályokat, forgasd vagy tükrözd az elemeket a tökéletes illeszkedéshez.",
+                    gridLabel: "Pálya mérete (3×3 – 10×10)",
+                    obstaclesLabel: "Fix mezők (Akadályok)",
+                    obsNone: "Nincs",
+                    obsFew: "Kevés",
+                    obsMedium: "Közepes",
+                    generate: "Generálás",
+                    menu: "Menü",
+                    view3D: "3D Nézet",
+                    view2D: "2D Nézet",
+                    hint: "Tipp",
+                    clear: "Törlés",
+                    newGame: "Új",
+                    progress: "Elemek",
+                    rotLeft: "-90°",
+                    rotRight: "+90° (R)",
+                    flip: "Tükröz (F)",
+                    winTitle: "Pálya teljesítve!",
+                    winDesc: "Minden mezőt tökéletesen lefedtél!",
+                    winTime: "Idő",
+                    winSize: "Méret",
+                    winNext: "Új pálya generálása",
+                    winMenu: "Főmenü",
+                    sizeSuffixes: {
+                        3: "3 × 3 (Mini)",
+                        4: "4 × 4 (Kezdő)",
+                        5: "5 × 5 (Klasszikus)",
+                        6: "6 × 6 (Haladó)",
+                        7: "7 × 7 (Kihívás)",
+                        8: "8 × 8 (Mester)",
+                        9: "9 × 9 (Profi)",
+                        10: "10 × 10 (Nagymester)"
+                    }
+                },
+                pl: {
+                    rules: "Wypełnij całą planszę wszystkimi kolorowymi klockami bez nakładania się! Omijaj stałe przeszkody, obracaj i odbijaj elementy, aby idealnie pasowały.",
+                    gridLabel: "Rozmiar planszy (3×3 – 10×10)",
+                    obstaclesLabel: "Stałe pola (Przeszkody)",
+                    obsNone: "Brak",
+                    obsFew: "Mało",
+                    obsMedium: "Średnio",
+                    generate: "Generuj",
+                    menu: "Menu",
+                    view3D: "Widok 3D",
+                    view2D: "Widok 2D",
+                    hint: "Podpowiedź",
+                    clear: "Wyczyść",
+                    newGame: "Nowa",
+                    progress: "Elementy",
+                    rotLeft: "-90°",
+                    rotRight: "+90° (R)",
+                    flip: "Odbij (F)",
+                    winTitle: "Plansza ukończona!",
+                    winDesc: "Idealnie zapełniłeś wszystkie pola!",
+                    winTime: "Czas",
+                    winSize: "Rozmiar",
+                    winNext: "Generuj nową planszę",
+                    winMenu: "Menu główne",
+                    sizeSuffixes: {
+                        3: "3 × 3 (Mini)",
+                        4: "4 × 4 (Łatwy)",
+                        5: "5 × 5 (Klasyczny)",
+                        6: "6 × 6 (Średni)",
+                        7: "7 × 7 (Trudny)",
+                        8: "8 × 8 (Ekspert)",
+                        9: "9 × 9 (Mistrz)",
+                        10: "10 × 10 (Arcymistrz)"
+                    }
+                }
+            };
+
+            const PIECE_PALETTE = [
+                { main: '#ef4444', light: '#fca5a5', dark: '#991b1b' },
+                { main: '#3b82f6', light: '#93c5fd', dark: '#1e40af' },
+                { main: '#10b981', light: '#6ee7b7', dark: '#065f46' },
+                { main: '#f59e0b', light: '#fcd34d', dark: '#92400e' },
+                { main: '#f97316', light: '#fdba74', dark: '#9a3412' },
+                { main: '#8b5cf6', light: '#c4b5fd', dark: '#5b21b6' },
+                { main: '#06b6d4', light: '#67e8f9', dark: '#155e75' },
+                { main: '#ec4899', light: '#f9a8d4', dark: '#9d174d' },
+                { main: '#84cc16', light: '#bef264', dark: '#3f6212' },
+                { main: '#14b8a6', light: '#5eead4', dark: '#115e59' },
+                { main: '#6366f1', light: '#a5b4fc', dark: '#3730a3' },
+                { main: '#e11d48', light: '#fda4af', dark: '#881337' },
+                { main: '#eab308', light: '#fef08a', dark: '#854d0e' },
+                { main: '#0ea5e9', light: '#7dd3fc', dark: '#075985' },
+                { main: '#d946ef', light: '#f0abfc', dark: '#86198f' },
+                { main: '#22c55e', light: '#86efac', dark: '#166534' }
+            ];
+
+            // --- 2. JÁTÉK ÁLLAPOT ---
+            const state = {
+                lang: 'hu',
+                gridSize: 5,
+                obstacleMode: 'few',
+                viewMode: '2d',
+                isoRotation: 0,
+                obstacles: [],
+                pieces: [],
+                selectedPieceId: null,
+                hoverGridPos: null,
+                elapsedSeconds: 0,
+                timerInterval: null,
+                isWon: false
+            };
+
+            let canvas = null;
+            let ctx = null;
+            const renderMetrics = {
+                cellSize2D: 54,
+                offsetX2D: 0,
+                offsetY2D: 0,
+                tileW3D: 64,
+                tileH3D: 32,
+                blockHeight3D: 22,
+                originX3D: 0,
+                originY3D: 0
+            };
+
+            // --- 3. NYELV ÉS MENÜ KEZELÉS ---
+            function setLanguage(lang) {
+                state.lang = lang;
+                const t = TRANSLATIONS[lang];
+
+                ['en', 'hu', 'pl'].forEach(code => {
+                    const btn = document.getElementById('lang-' + code);
+                    if (btn) {
+                        if (code === lang) btn.classList.add('active');
+                        else btn.classList.remove('active');
+                    }
+                });
+
+                document.getElementById('ui-rules').textContent = t.rules;
+                document.getElementById('ui-grid-label').textContent = t.gridLabel;
+                document.getElementById('ui-obstacles-label').textContent = t.obstaclesLabel;
+                document.querySelector('[data-obs="none"]').textContent = t.obsNone;
+                document.querySelector('[data-obs="few"]').textContent = t.obsFew;
+                document.querySelector('[data-obs="medium"]').textContent = t.obsMedium;
+                document.getElementById('btn-generate').textContent = t.generate;
+
+                const select = document.getElementById('grid-size-select');
+                Array.from(select.options).forEach(opt => {
+                    const sz = parseInt(opt.value, 10);
+                    if (t.sizeSuffixes[sz]) opt.textContent = t.sizeSuffixes[sz];
+                });
+
+                document.getElementById('ui-btn-menu').textContent = t.menu;
+                document.getElementById('ui-btn-view').textContent = state.viewMode === '2d' ? t.view3D : t.view2D;
+                document.getElementById('ui-btn-hint').textContent = t.hint;
+                document.getElementById('ui-btn-clear').textContent = t.clear;
+                document.getElementById('ui-btn-new').textContent = t.newGame;
+                document.getElementById('ui-rot-left').textContent = t.rotLeft;
+                document.getElementById('ui-rot-right').textContent = t.rotRight;
+                document.getElementById('ui-flip').textContent = t.flip;
+
+                document.getElementById('ui-win-title').textContent = t.winTitle;
+                document.getElementById('ui-win-desc').textContent = t.winDesc;
+                document.getElementById('ui-win-time-label').textContent = t.winTime;
+                document.getElementById('ui-win-size-label').textContent = t.winSize;
+                document.getElementById('btn-win-next').textContent = t.winNext;
+                document.getElementById('btn-win-menu').textContent = t.winMenu;
+
+                updateProgressHUD();
+            }
+
+            function setObstacleMode(mode) {
+                state.obstacleMode = mode;
+                document.querySelectorAll('.obs-btn').forEach(btn => {
+                    if (btn.dataset.obs === mode) btn.classList.add('active');
+                    else btn.classList.remove('active');
+                });
+            }
+
+            // --- 4. GARANTÁLTAN MEGOLDHATÓ PÁLYAGENERÁTOR ---
+            function generateSolvablePuzzle(N, obsMode) {
+                const totalCells = N * N;
+                let targetObsCount = 0;
+                if (obsMode === 'few') targetObsCount = Math.max(1, Math.floor(totalCells * 0.08));
+                else if (obsMode === 'medium') targetObsCount = Math.max(2, Math.floor(totalCells * 0.16));
+                targetObsCount = Math.min(targetObsCount, totalCells - 6);
+
+                let bestPartition = null;
+                let bestObstacles = [];
+
+                for (let attempt = 0; attempt < 25; attempt++) {
+                    const grid = Array.from({ length: N }, () => Array(N).fill(0));
+                    const obstacles = [];
+                    const allCoords = [];
+
+                    for (let r = 0; r < N; r++) {
+                        for (let c = 0; c < N; c++) {
+                            allCoords.push({ r, c });
+                        }
+                    }
+                    shuffleArray(allCoords);
+
+                    for (let i = 0; i < allCoords.length && obstacles.length < targetObsCount; i++) {
+                        const { r, c } = allCoords[i];
+                        grid[r][c] = -1;
+                        if (hasIsolatedSingleCell(grid, N)) {
+                            grid[r][c] = 0;
+                        } else {
+                            obstacles.push({ r, c });
+                        }
+                    }
+
+                    const rawPieces = [];
+                    let pieceId = 1;
+                    const maxPieceSize = N <= 3 ? 4 : 5;
+                    const minPreferredSize = N <= 3 ? 2 : 3;
+
+                    while (true) {
+                        let startCell = null;
+                        let minNeighbors = 99;
+
+                        for (let r = 0; r < N; r++) {
+                            for (let c = 0; c < N; c++) {
+                                if (grid[r][c] === 0) {
+                                    const nCount = getFreeNeighbors(grid, N, r, c).length;
+                                    if (nCount < minNeighbors) {
+                                        minNeighbors = nCount;
+                                        startCell = { r, c };
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!startCell) break;
+
+                        const desiredSize = Math.floor(Math.random() * (maxPieceSize - minPreferredSize + 1)) + minPreferredSize;
+                        const cells = [startCell];
+                        grid[startCell.r][startCell.c] = pieceId;
+
+                        while (cells.length < desiredSize) {
+                            const frontier = [];
+                            for (const cell of cells) {
+                                const neighbors = getFreeNeighbors(grid, N, cell.r, cell.c);
+                                for (const nb of neighbors) {
+                                    if (!frontier.some(f => f.r === nb.r && f.c === nb.c)) {
+                                        frontier.push(nb);
+                                    }
+                                }
+                            }
+                            if (frontier.length === 0) break;
+
+                            frontier.sort((a, b) => getFreeNeighbors(grid, N, a.r, a.c).length - getFreeNeighbors(grid, N, b.r, b.c).length);
+                            const pickPool = frontier.slice(0, Math.min(2, frontier.length));
+                            const chosen = pickPool[Math.floor(Math.random() * pickPool.length)];
+                            cells.push(chosen);
+                            grid[chosen.r][chosen.c] = pieceId;
+                        }
+
+                        rawPieces.push({ id: pieceId, cells });
+                        pieceId++;
+                    }
+
+                    // 1 mezős maradékok összeolvasztása szomszédos darabbal
+                    let singleMerged = true;
+                    while (singleMerged) {
+                        singleMerged = false;
+                        for (let i = 0; i < rawPieces.length; i++) {
+                            if (rawPieces[i].cells.length === 1) {
+                                const solo = rawPieces[i].cells[0];
+                                const neighborIds = new Set();
+                                const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+                                for (const [dr, dc] of dirs) {
+                                    const nr = solo.r + dr, nc = solo.c + dc;
+                                    if (nr >= 0 && nr < N && nc >= 0 && nc < N && grid[nr][nc] > 0 && grid[nr][nc] !== rawPieces[i].id) {
+                                        neighborIds.add(grid[nr][nc]);
+                                    }
+                                }
+                                let targetPiece = null;
+                                for (const nid of neighborIds) {
+                                    const candidate = rawPieces.find(p => p.id === nid);
+                                    if (candidate && candidate.cells.length <= 5) {
+                                        if (!targetPiece || candidate.cells.length < targetPiece.cells.length) {
+                                            targetPiece = candidate;
+                                        }
+                                    }
+                                }
+                                if (targetPiece) {
+                                    targetPiece.cells.push(solo);
+                                    grid[solo.r][solo.c] = targetPiece.id;
+                                    rawPieces.splice(i, 1);
+                                    singleMerged = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    const soloCount = rawPieces.filter(p => p.cells.length === 1).length;
+                    if (!bestPartition || soloCount < bestPartition.soloCount) {
+                        bestPartition = { pieces: rawPieces, soloCount };
+                        bestObstacles = obstacles;
+                        if (soloCount === 0 && rawPieces.length >= 2) break;
+                    }
+                }
+
+                const finalPieces = bestPartition.pieces.map((p, idx) => {
+                    const normalizedSol = normalizeCells(p.cells);
+                    const minR = Math.min(...p.cells.map(c => c.r));
+                    const minC = Math.min(...p.cells.map(c => c.c));
+
+                    let scrambled = normalizedSol.map(c => ({ ...c }));
+                    const rots = Math.floor(Math.random() * 4);
+                    for (let r = 0; r < rots; r++) scrambled = rotateCellsCW(scrambled);
+                    if (Math.random() < 0.5) scrambled = flipCellsH(scrambled);
+
+                    return {
+                        id: idx + 1,
+                        color: PIECE_PALETTE[idx % PIECE_PALETTE.length],
+                        cells: scrambled,
+                        solutionCells: normalizedSol,
+                        solutionAnchor: { r: minR, c: minC },
+                        placed: false,
+                        anchor: null
+                    };
+                });
+
+                shuffleArray(finalPieces);
+                return { obstacles: bestObstacles, pieces: finalPieces };
+            }
+
+            function getFreeNeighbors(grid, N, r, c) {
+                const res = [];
+                const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+                for (const [dr, dc] of dirs) {
+                    const nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < N && nc >= 0 && nc < N && grid[nr][nc] === 0) {
+                        res.push({ r: nr, c: nc });
+                    }
+                }
+                return res;
+            }
+
+            function hasIsolatedSingleCell(grid, N) {
+                for (let r = 0; r < N; r++) {
+                    for (let c = 0; c < N; c++) {
+                        if (grid[r][c] === 0 && getFreeNeighbors(grid, N, r, c).length === 0) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            function shuffleArray(arr) {
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [arr[i], arr[j]] = [arr[j], arr[i]];
+                }
+            }
+
+            // --- 5. POLIMINÓ TRANSZFORMÁCIÓK ---
+            function normalizeCells(cells) {
+                const minR = Math.min(...cells.map(c => c.r));
+                const minC = Math.min(...cells.map(c => c.c));
+                return cells
+                    .map(c => ({ r: c.r - minR, c: c.c - minC }))
+                    .sort((a, b) => a.r - b.r || a.c - b.c);
+            }
+
+            function rotateCellsCW(cells) {
+                return normalizeCells(cells.map(cell => ({ r: cell.c, c: -cell.r })));
+            }
+
+            function rotateCellsCCW(cells) {
+                return normalizeCells(cells.map(cell => ({ r: -cell.c, c: cell.r })));
+            }
+
+            function flipCellsH(cells) {
+                return normalizeCells(cells.map(cell => ({ r: cell.r, c: -cell.c })));
+            }
+
+            // --- 6. JÁTÉKMENET ---
+            function startNewGame() {
+                try {
+                    const sizeVal = parseInt(document.getElementById('grid-size-select').value, 10) || 5;
+                    state.gridSize = sizeVal;
+                    state.isWon = false;
+                    state.hoverGridPos = null;
+
+                    const puzzle = generateSolvablePuzzle(state.gridSize, state.obstacleMode);
+                    state.obstacles = puzzle.obstacles;
+                    state.pieces = puzzle.pieces;
+                    state.selectedPieceId = state.pieces.length > 0 ? state.pieces[0].id : null;
+
+                    document.getElementById('menu-screen').classList.add('hidden');
+                    document.getElementById('victory-modal').classList.add('hidden');
+                    document.getElementById('game-screen').classList.remove('hidden');
+
+                    document.getElementById('hud-grid-info').textContent = state.gridSize + '×' + state.gridSize;
+
+                    startTimer();
+                    renderPieceTray();
+                    updateProgressHUD();
+
+                    // Kényszerített, többlépcsős méretezés az iframe layout stabilizálódásához
+                    resizeCanvas();
+                    setTimeout(resizeCanvas, 30);
+                    if (window.requestAnimationFrame) {
+                        requestAnimationFrame(resizeCanvas);
+                    }
+                } catch (err) {
+                    showError("Hiba a pálya indításakor: " + err.message);
+                }
+            }
+
+            function backToMenu() {
+                stopTimer();
+                document.getElementById('game-screen').classList.add('hidden');
+                document.getElementById('victory-modal').classList.add('hidden');
+                document.getElementById('menu-screen').classList.remove('hidden');
+            }
+
+            function clearBoard() {
+                if (state.isWon) return;
+                state.pieces.forEach(p => {
+                    p.placed = false;
+                    p.anchor = null;
+                });
+                if (state.pieces.length > 0 && !state.selectedPieceId) {
+                    state.selectedPieceId = state.pieces[0].id;
+                }
+                renderPieceTray();
+                updateProgressHUD();
+                drawBoard();
+            }
+
+            function useHint() {
+                if (state.isWon) return;
+                let target = state.pieces.find(p => !p.placed);
+                if (!target) {
+                    target = state.pieces.find(p => !isPieceAtSolution(p));
+                }
+                if (!target) return;
+
+                target.cells = target.solutionCells.map(c => ({ ...c }));
+                const solAnchor = { ...target.solutionAnchor };
+
+                const neededCoords = target.cells.map(c => ({ r: solAnchor.r + c.r, c: solAnchor.c + c.c }));
+                state.pieces.forEach(other => {
+                    if (other.id !== target.id && other.placed && other.anchor) {
+                        const overlaps = other.cells.some(oc => {
+                            const gr = other.anchor.r + oc.r;
+                            const gc = other.anchor.c + oc.c;
+                            return neededCoords.some(nc => nc.r === gr && nc.c === gc);
+                        });
+                        if (overlaps) {
+                            other.placed = false;
+                            other.anchor = null;
+                        }
+                    }
+                });
+
+                target.placed = true;
+                target.anchor = solAnchor;
+
+                const nextUnplaced = state.pieces.find(p => !p.placed);
+                state.selectedPieceId = nextUnplaced ? nextUnplaced.id : null;
+
+                renderPieceTray();
+                updateProgressHUD();
+                drawBoard();
+                checkVictory();
+            }
+
+            function isPieceAtSolution(piece) {
+                if (!piece.placed || !piece.anchor) return false;
+                if (piece.anchor.r !== piece.solutionAnchor.r || piece.anchor.c !== piece.solutionAnchor.c) return false;
+                if (piece.cells.length !== piece.solutionCells.length) return false;
+                return piece.cells.every((c, idx) => c.r === piece.solutionCells[idx].r && c.c === piece.solutionCells[idx].c);
+            }
+
+            function selectPiece(id) {
+                if (state.isWon) return;
+                const piece = state.pieces.find(p => p.id === id);
+                if (!piece) return;
+
+                if (piece.placed) {
+                    piece.placed = false;
+                    piece.anchor = null;
+                }
+                state.selectedPieceId = id;
+                renderPieceTray();
+                updateProgressHUD();
+                drawBoard();
+            }
+
+            function rotateSelectedPiece(dir) {
+                if (state.isWon || !state.selectedPieceId) return;
+                const piece = state.pieces.find(p => p.id === state.selectedPieceId);
+                if (!piece || piece.placed) return;
+
+                piece.cells = dir > 0 ? rotateCellsCW(piece.cells) : rotateCellsCCW(piece.cells);
+                renderPieceTray();
+                drawBoard();
+            }
+
+            function flipSelectedPiece() {
+                if (state.isWon || !state.selectedPieceId) return;
+                const piece = state.pieces.find(p => p.id === state.selectedPieceId);
+                if (!piece || piece.placed) return;
+
+                if (state.viewMode === '3d' && (state.isoRotation % 2 === 1)) {
+                    piece.cells = rotateCellsCW(flipCellsH(rotateCellsCCW(piece.cells)));
+                } else {
+                    piece.cells = flipCellsH(piece.cells);
+                }
+                renderPieceTray();
+                drawBoard();
+            }
+
+            // --- 7. NÉZETVÁLTÁS (2D <-> 3D) ÉS 90°-OS FORGATÁS ---
+            function toggleViewMode() {
+                state.viewMode = state.viewMode === '2d' ? '3d' : '2d';
+                const t = TRANSLATIONS[state.lang];
+                const btnText = document.getElementById('ui-btn-view');
+                const viewIcon = document.getElementById('view-icon');
+                const isoControls = document.getElementById('iso-rotate-controls');
+
+                if (state.viewMode === '3d') {
+                    btnText.textContent = t.view2D;
+                    viewIcon.textContent = '⏹️';
+                    isoControls.classList.remove('hidden');
+                } else {
+                    btnText.textContent = t.view3D;
+                    viewIcon.textContent = '🧊';
+                    isoControls.classList.add('hidden');
+                }
+                resizeCanvas();
+            }
+
+            function rotateBoard3D(delta) {
+                if (state.viewMode !== '3d') return;
+                state.isoRotation = (state.isoRotation + delta + 4) % 4;
+                document.getElementById('iso-angle-label').textContent = (state.isoRotation * 90) + '°';
+                drawBoard();
+            }
+
+            function logicalToViewGrid(r, c, N, rot) {
+                switch (rot) {
+                    case 0: return { vr: r, vc: c };
+                    case 1: return { vr: c, vc: N - 1 - r };
+                    case 2: return { vr: N - 1 - r, vc: N - 1 - c };
+                    case 3: return { vr: N - 1 - c, vc: r };
+                    default: return { vr: r, vc: c };
+                }
+            }
+
+            function viewToLogicalGrid(vr, vc, N, rot) {
+                switch (rot) {
+                    case 0: return { r: vr, c: vc };
+                    case 1: return { r: N - 1 - vc, c: vr };
+                    case 2: return { r: N - 1 - vr, c: N - 1 - vc };
+                    case 3: return { r: vc, c: N - 1 - vr };
+                    default: return { r: vr, c: vc };
+                }
+            }
+
+            // --- 8. ELHELYEZÉS ÉS GYŐZELEM ELLENŐRZÉS ---
+            function canPlacePiece(piece, anchorR, anchorC) {
+                const N = state.gridSize;
+                for (const cell of piece.cells) {
+                    const r = anchorR + cell.r;
+                    const c = anchorC + cell.c;
+                    if (r < 0 || r >= N || c < 0 || c >= N) return false;
+                    if (state.obstacles.some(o => o.r === r && o.c === c)) return false;
+
+                    for (const other of state.pieces) {
+                        if (other.id !== piece.id && other.placed && other.anchor) {
+                            for (const oc of other.cells) {
+                                if (other.anchor.r + oc.r === r && other.anchor.c + oc.c === c) {
+                                    return false;
+                                }
+                            }
+                        }
+                    }
+                }
+                return true;
+            }
+
+            function tryPlaceSelectedAt(anchorR, anchorC) {
+                if (state.isWon || !state.selectedPieceId) return false;
+                const piece = state.pieces.find(p => p.id === state.selectedPieceId);
+                if (!piece || piece.placed) return false;
+
+                if (canPlacePiece(piece, anchorR, anchorC)) {
+                    piece.placed = true;
+                    piece.anchor = { r: anchorR, c: anchorC };
+
+                    const nextPiece = state.pieces.find(p => !p.placed);
+                    state.selectedPieceId = nextPiece ? nextPiece.id : null;
+
+                    renderPieceTray();
+                    updateProgressHUD();
+                    drawBoard();
+                    checkVictory();
+                    return true;
+                }
+                return false;
+            }
+
+            function getPieceAtGridCell(r, c) {
+                for (const p of state.pieces) {
+                    if (p.placed && p.anchor) {
+                        for (const cell of p.cells) {
+                            if (p.anchor.r + cell.r === r && p.anchor.c + cell.c === c) {
+                                return p;
+                            }
+                        }
+                    }
+                }
+                return null;
+            }
+
+            function checkVictory() {
+                const N = state.gridSize;
+                if (!state.pieces.every(p => p.placed)) return;
+
+                const covered = Array.from({ length: N }, () => Array(N).fill(0));
+                for (const obs of state.obstacles) covered[obs.r][obs.c] = -1;
+
+                for (const p of state.pieces) {
+                    if (!p.placed || !p.anchor) return;
+                    for (const cell of p.cells) {
+                        const r = p.anchor.r + cell.r;
+                        const c = p.anchor.c + cell.c;
+                        if (r < 0 || r >= N || c < 0 || c >= N || covered[r][c] !== 0) return;
+                        covered[r][c] = p.id;
+                    }
+                }
+
+                for (let r = 0; r < N; r++) {
+                    for (let c = 0; c < N; c++) {
+                        if (covered[r][c] === 0) return;
+                    }
+                }
+
+                state.isWon = true;
+                stopTimer();
+                document.getElementById('win-time-val').textContent = formatTime(state.elapsedSeconds);
+                document.getElementById('win-size-val').textContent = N + '×' + N;
+                setTimeout(() => {
+                    document.getElementById('victory-modal').classList.remove('hidden');
+                }, 250);
+            }
+
+            // --- 9. ELEMVÁLASZTÓ TÁLCA ---
+            function renderPieceTray() {
+                const tray = document.getElementById('piece-tray');
+                tray.innerHTML = '';
+
+                state.pieces.forEach(piece => {
+                    const isSelected = piece.id === state.selectedPieceId && !piece.placed;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'tray-item' + (piece.placed ? ' placed' : '') + (isSelected ? ' selected' : '');
+                    btn.onclick = function () { selectPiece(piece.id); };
+
+                    const maxR = Math.max(...piece.cells.map(c => c.r)) + 1;
+                    const maxC = Math.max(...piece.cells.map(c => c.c)) + 1;
+                    const cellPx = 12;
+                    const gap = 2;
+                    const svgW = maxC * cellPx + (maxC - 1) * gap;
+                    const svgH = maxR * cellPx + (maxR - 1) * gap;
+
+                    let rects = '';
+                    piece.cells.forEach(c => {
+                        const x = c.c * (cellPx + gap);
+                        const y = c.r * (cellPx + gap);
+                        rects += `<rect x="${x}" y="${y}" width="${cellPx}" height="${cellPx}" rx="2.5" fill="${piece.color.main}" stroke="${piece.color.light}" stroke-width="1"/>`;
+                    });
+
+                    btn.innerHTML = `<svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" style="overflow:visible;">${rects}</svg>` +
+                        (piece.placed ? '<span class="tray-check">✓</span>' : '');
+
+                    tray.appendChild(btn);
+                });
+            }
+
+            function updateProgressHUD() {
+                const t = TRANSLATIONS[state.lang];
+                const placedCount = state.pieces.filter(p => p.placed).length;
+                document.getElementById('ui-progress-text').textContent = `${t.progress}: ${placedCount} / ${state.pieces.length}`;
+            }
+
+            // --- 10. CANVAS MÉRETEZÉS ÉS RAJZOLÁS (2D & 3D IZOMETRIKUS) ---
+            function resizeCanvas() {
+                const gameScreen = document.getElementById('game-screen');
+                if (!gameScreen || gameScreen.classList.contains('hidden') || !canvas || !ctx) return;
+
+                const wrapper = document.getElementById('canvas-wrapper');
+                const rect = wrapper ? wrapper.getBoundingClientRect() : { width: 0, height: 0 };
+
+                // Fallback méretezés, ha az iframe még 0px szélességet/magasságot ad vissza
+                const availW = Math.max(300, rect.width > 40 ? rect.width : Math.min(window.innerWidth - 24, 540));
+                const availH = Math.max(260, rect.height > 40 ? rect.height : Math.min(window.innerHeight - 210, 440));
+
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.floor(availW * dpr);
+                canvas.height = Math.floor(availH * dpr);
+                canvas.style.width = availW + 'px';
+                canvas.style.height = availH + 'px';
+
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                const N = state.gridSize;
+
+                // 2D metrikák
+                const maxBoardPx2D = Math.min(availW * 0.92, availH * 0.92, 560);
+                renderMetrics.cellSize2D = Math.max(26, Math.floor(maxBoardPx2D / N));
+                const boardPx2D = renderMetrics.cellSize2D * N;
+                renderMetrics.offsetX2D = Math.floor((availW - boardPx2D) / 2);
+                renderMetrics.offsetY2D = Math.floor((availH - boardPx2D) / 2);
+
+                // 3D izometrikus metrikák
+                const maxIsoW = availW * 0.92;
+                const maxIsoH = availH * 0.88;
+                const tileWFromW = maxIsoW / N;
+                const tileWFromH = (maxIsoH * 2) / (N + 1.2);
+                renderMetrics.tileW3D = Math.max(28, Math.min(tileWFromW, tileWFromH, 100));
+                renderMetrics.tileH3D = renderMetrics.tileW3D * 0.5;
+                renderMetrics.blockHeight3D = renderMetrics.tileW3D * 0.34;
+
+                renderMetrics.originX3D = availW / 2;
+                const totalIsoHeight = N * renderMetrics.tileH3D;
+                renderMetrics.originY3D = (availH - totalIsoHeight) / 2 + renderMetrics.blockHeight3D * 0.65;
+
+                drawBoard();
+            }
+
+            function drawBoard() {
+                if (!canvas || !ctx) return;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const width = canvas.width / dpr;
+                const height = canvas.height / dpr;
+
+                ctx.clearRect(0, 0, width, height);
+
+                if (state.viewMode === '2d') drawBoard2D();
+                else drawBoard3D();
+            }
+
+            function drawBoard2D() {
+                const N = state.gridSize;
+                const { cellSize2D: cs, offsetX2D: ox, offsetY2D: oy } = renderMetrics;
+                const boardW = N * cs;
+
+                ctx.save();
+                ctx.fillStyle = '#1e293b';
+                roundRect(ctx, ox - 8, oy - 8, boardW + 16, boardW + 16, 16);
+                ctx.fill();
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                for (let r = 0; r < N; r++) {
+                    for (let c = 0; c < N; c++) {
+                        const x = ox + c * cs;
+                        const y = oy + r * cs;
+                        ctx.fillStyle = (r + c) % 2 === 0 ? '#0f172a' : '#131c31';
+                        roundRect(ctx, x + 2, y + 2, cs - 4, cs - 4, 6);
+                        ctx.fill();
+                    }
+                }
+
+                for (const obs of state.obstacles) {
+                    drawTile2D(ox + obs.c * cs, oy + obs.r * cs, cs, { main: '#334155', light: '#64748b', dark: '#0f172a' }, true);
+                }
+
+                for (const piece of state.pieces) {
+                    if (piece.placed && piece.anchor) {
+                        drawPiece2D(piece, piece.anchor.r, piece.anchor.c);
+                    }
+                }
+
+                if (!state.isWon && state.selectedPieceId && state.hoverGridPos) {
+                    const activePiece = state.pieces.find(p => p.id === state.selectedPieceId);
+                    if (activePiece && !activePiece.placed) {
+                        const valid = canPlacePiece(activePiece, state.hoverGridPos.r, state.hoverGridPos.c);
+                        drawGhost2D(activePiece, state.hoverGridPos.r, state.hoverGridPos.c, valid);
+                    }
+                }
+                ctx.restore();
+            }
+
+            function drawTile2D(x, y, cs, color, isObstacle) {
+                const pad = 2.5;
+                const size = cs - pad * 2;
+                const r = Math.max(4, cs * 0.14);
+
+                ctx.fillStyle = color.main;
+                roundRect(ctx, x + pad, y + pad, size, size, r);
+                ctx.fill();
+
+                ctx.strokeStyle = color.light;
+                ctx.lineWidth = 1.5;
+                roundRect(ctx, x + pad + 1, y + pad + 1, size - 2, size - 2, r);
+                ctx.stroke();
+
+                if (isObstacle) {
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = Math.max(2, cs * 0.06);
+                    ctx.lineCap = 'round';
+                    const m = cs * 0.32;
+                    ctx.beginPath();
+                    ctx.moveTo(x + m, y + m);
+                    ctx.lineTo(x + cs - m, y + cs - m);
+                    ctx.moveTo(x + cs - m, y + m);
+                    ctx.lineTo(x + m, y + cs - m);
+                    ctx.stroke();
+                }
+            }
+
+            function drawPiece2D(piece, anchorR, anchorC) {
+                const { cellSize2D: cs, offsetX2D: ox, offsetY2D: oy } = renderMetrics;
+                for (const cell of piece.cells) {
+                    drawTile2D(ox + (anchorC + cell.c) * cs, oy + (anchorR + cell.r) * cs, cs, piece.color, false);
+                }
+
+                ctx.fillStyle = piece.color.main;
+                for (const cell of piece.cells) {
+                    const x = ox + (anchorC + cell.c) * cs;
+                    const y = oy + (anchorR + cell.r) * cs;
+                    if (piece.cells.some(other => other.r === cell.r && other.c === cell.c + 1)) {
+                        ctx.fillRect(x + cs - 5, y + 4, 10, cs - 8);
+                    }
+                    if (piece.cells.some(other => other.r === cell.r + 1 && other.c === cell.c)) {
+                        ctx.fillRect(x + 4, y + cs - 5, cs - 8, 10);
+                    }
+                }
+            }
+
+            function drawGhost2D(piece, anchorR, anchorC, isValid) {
+                const { cellSize2D: cs, offsetX2D: ox, offsetY2D: oy } = renderMetrics;
+                const N = state.gridSize;
+
+                for (const cell of piece.cells) {
+                    const r = anchorR + cell.r;
+                    const c = anchorC + cell.c;
+                    if (r < 0 || r >= N || c < 0 || c >= N) continue;
+
+                    const x = ox + c * cs;
+                    const y = oy + r * cs;
+                    ctx.fillStyle = isValid ? 'rgba(52, 211, 153, 0.45)' : 'rgba(244, 63, 94, 0.45)';
+                    ctx.strokeStyle = isValid ? '#34d399' : '#f43f5e';
+                    ctx.lineWidth = 2;
+                    roundRect(ctx, x + 3, y + 3, cs - 6, cs - 6, 6);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+            }
+
+            function gridToIsoScreen(vr, vc) {
+                const { tileW3D: tw, tileH3D: th, originX3D: ox, originY3D: oy } = renderMetrics;
+                return {
+                    sx: ox + (vc - vr) * (tw / 2),
+                    sy: oy + (vc + vr) * (th / 2)
+                };
+            }
+
+            function drawBoard3D() {
+                const N = state.gridSize;
+                const { tileW3D: tw, tileH3D: th, blockHeight3D: bh } = renderMetrics;
+
+                ctx.save();
+                const pRight = gridToIsoScreen(0, N);
+                const pBottom = gridToIsoScreen(N, N);
+                const pLeft = gridToIsoScreen(N, 0);
+                const baseDepth = 14;
+
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.moveTo(pLeft.sx, pLeft.sy);
+                ctx.lineTo(pBottom.sx, pBottom.sy);
+                ctx.lineTo(pBottom.sx, pBottom.sy + baseDepth);
+                ctx.lineTo(pLeft.sx, pLeft.sy + baseDepth);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.moveTo(pBottom.sx, pBottom.sy);
+                ctx.lineTo(pRight.sx, pRight.sy);
+                ctx.lineTo(pRight.sx, pRight.sy + baseDepth);
+                ctx.lineTo(pBottom.sx, pBottom.sy + baseDepth);
+                ctx.closePath();
+                ctx.fill();
+
+                for (let vr = 0; vr < N; vr++) {
+                    for (let vc = 0; vc < N; vc++) {
+                        const { sx, sy } = gridToIsoScreen(vr, vc);
+                        ctx.beginPath();
+                        ctx.moveTo(sx, sy);
+                        ctx.lineTo(sx + tw / 2, sy + th / 2);
+                        ctx.lineTo(sx, sy + th);
+                        ctx.lineTo(sx - tw / 2, sy + th / 2);
+                        ctx.closePath();
+
+                        ctx.fillStyle = (vr + vc) % 2 === 0 ? '#162035' : '#1c2841';
+                        ctx.fill();
+                        ctx.strokeStyle = '#334155';
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    }
+                }
+
+                const renderQueue = [];
+
+                for (const obs of state.obstacles) {
+                    const { vr, vc } = logicalToViewGrid(obs.r, obs.c, N, state.isoRotation);
+                    renderQueue.push({
+                        vr, vc,
+                        type: 'obstacle',
+                        color: { main: '#475569', light: '#64748b', dark: '#1e293b' },
+                        height: bh * 1.15
+                    });
+                }
+
+                for (const piece of state.pieces) {
+                    if (piece.placed && piece.anchor) {
+                        for (const cell of piece.cells) {
+                            const { vr, vc } = logicalToViewGrid(piece.anchor.r + cell.r, piece.anchor.c + cell.c, N, state.isoRotation);
+                            renderQueue.push({
+                                vr, vc,
+                                type: 'piece',
+                                color: piece.color,
+                                height: bh
+                            });
+                        }
+                    }
+                }
+
+                if (!state.isWon && state.selectedPieceId && state.hoverGridPos) {
+                    const activePiece = state.pieces.find(p => p.id === state.selectedPieceId);
+                    if (activePiece && !activePiece.placed) {
+                        const isValid = canPlacePiece(activePiece, state.hoverGridPos.r, state.hoverGridPos.c);
+                        for (const cell of activePiece.cells) {
+                            const lr = state.hoverGridPos.r + cell.r;
+                            const lc = state.hoverGridPos.c + cell.c;
+                            if (lr >= 0 && lr < N && lc >= 0 && lc < N) {
+                                const { vr, vc } = logicalToViewGrid(lr, lc, N, state.isoRotation);
+                                renderQueue.push({
+                                    vr, vc,
+                                    type: 'ghost',
+                                    isValid,
+                                    height: bh * 0.9
+                                });
+                            }
+                        }
+                    }
+                }
+
+                // Painter's algorithm mélységrendezés
+                renderQueue.sort((a, b) => (a.vr + a.vc) - (b.vr + b.vc) || a.vr - b.vr);
+
+                for (const item of renderQueue) {
+                    if (item.type === 'ghost') drawIsoGhost(item.vr, item.vc, item.isValid, item.height);
+                    else drawIsoBlock(item.vr, item.vc, item.color, item.height, item.type === 'obstacle');
+                }
+                ctx.restore();
+            }
+
+            function drawIsoBlock(vr, vc, color, h, isObstacle) {
+                const { tileW3D: tw, tileH3D: th } = renderMetrics;
+                const { sx, sy } = gridToIsoScreen(vr, vc);
+                const pad = 0.92;
+                const hw = (tw / 2) * pad;
+                const hh = (th / 2) * pad;
+                const cy = sy + th / 2;
+
+                const topN = { x: sx, y: cy - hh - h };
+                const topE = { x: sx + hw, y: cy - h };
+                const topS = { x: sx, y: cy + hh - h };
+                const topW = { x: sx - hw, y: cy - h };
+
+                const botE = { x: sx + hw, y: cy };
+                const botS = { x: sx, y: cy + hh };
+                const botW = { x: sx - hw, y: cy };
+
+                ctx.fillStyle = color.dark;
+                ctx.beginPath();
+                ctx.moveTo(topW.x, topW.y);
+                ctx.lineTo(topS.x, topS.y);
+                ctx.lineTo(botS.x, botS.y);
+                ctx.lineTo(botW.x, botW.y);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = shadeHexColor(color.main, -18);
+                ctx.beginPath();
+                ctx.moveTo(topS.x, topS.y);
+                ctx.lineTo(topE.x, topE.y);
+                ctx.lineTo(botE.x, botE.y);
+                ctx.lineTo(botS.x, botS.y);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = color.main;
+                ctx.beginPath();
+                ctx.moveTo(topN.x, topN.y);
+                ctx.lineTo(topE.x, topE.y);
+                ctx.lineTo(topS.x, topS.y);
+                ctx.lineTo(topW.x, topW.y);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = color.light;
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                if (isObstacle) {
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(sx - hw * 0.35, cy - h - hh * 0.35);
+                    ctx.lineTo(sx + hw * 0.35, cy - h + hh * 0.35);
+                    ctx.moveTo(sx + hw * 0.35, cy - h - hh * 0.35);
+                    ctx.lineTo(sx - hw * 0.35, cy - h + hh * 0.35);
+                    ctx.stroke();
+                }
+            }
+
+            function drawIsoGhost(vr, vc, isValid, h) {
+                const { tileW3D: tw, tileH3D: th } = renderMetrics;
+                const { sx, sy } = gridToIsoScreen(vr, vc);
+                const hw = (tw / 2) * 0.9;
+                const hh = (th / 2) * 0.9;
+                const cy = sy + th / 2;
+
+                ctx.fillStyle = isValid ? 'rgba(52, 211, 153, 0.42)' : 'rgba(244, 63, 94, 0.42)';
+                ctx.strokeStyle = isValid ? '#34d399' : '#f43f5e';
+                ctx.lineWidth = 1.5;
+
+                ctx.beginPath();
+                ctx.moveTo(sx, cy - hh);
+                ctx.lineTo(sx + hw, cy);
+                ctx.lineTo(sx, cy + hh);
+                ctx.lineTo(sx - hw, cy);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(sx, cy - hh - h);
+                ctx.lineTo(sx + hw, cy - h);
+                ctx.lineTo(sx, cy + hh - h);
+                ctx.lineTo(sx - hw, cy - h);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // --- 11. EGÉR ÉS ÉRINTŐKÉPERNYŐ INTERAKCIÓ ---
+            function screenToLogicalGrid(clientX, clientY) {
+                if (!canvas) return null;
+                const rect = canvas.getBoundingClientRect();
+                const x = clientX - rect.left;
+                const y = clientY - rect.top;
+                const N = state.gridSize;
+
+                if (state.viewMode === '2d') {
+                    const { cellSize2D: cs, offsetX2D: ox, offsetY2D: oy } = renderMetrics;
+                    const c = Math.floor((x - ox) / cs);
+                    const r = Math.floor((y - oy) / cs);
+                    return (r >= 0 && r < N && c >= 0 && c < N) ? { r, c } : null;
+                } else {
+                    const { tileW3D: tw, tileH3D: th, originX3D: ox, originY3D: oy } = renderMetrics;
+                    const diff = (x - ox) / (tw / 2);
+                    const sum = (y - oy) / (th / 2);
+                    const vc = Math.floor((sum + diff) / 2);
+                    const vr = Math.floor((sum - diff) / 2);
+                    return (vr >= 0 && vr < N && vc >= 0 && vc < N)
+                        ? viewToLogicalGrid(vr, vc, N, state.isoRotation)
+                        : null;
+                }
+            }
+
+            function updateHoverPosition(clientX, clientY) {
+                const cell = screenToLogicalGrid(clientX, clientY);
+                if (!cell) {
+                    if (state.hoverGridPos !== null) {
+                        state.hoverGridPos = null;
+                        drawBoard();
+                    }
+                    return;
+                }
+
+                let anchorR = cell.r;
+                let anchorC = cell.c;
+                if (state.selectedPieceId) {
+                    const piece = state.pieces.find(p => p.id === state.selectedPieceId);
+                    if (piece && !piece.placed) {
+                        const maxR = Math.max(...piece.cells.map(c => c.r));
+                        const maxC = Math.max(...piece.cells.map(c => c.c));
+                        anchorR = cell.r - Math.floor(maxR / 2);
+                        anchorC = cell.c - Math.floor(maxC / 2);
+                    }
+                }
+
+                if (!state.hoverGridPos || state.hoverGridPos.r !== anchorR || state.hoverGridPos.c !== anchorC) {
+                    state.hoverGridPos = { r: anchorR, c: anchorC };
+                    drawBoard();
+                }
+            }
+
+            // --- 12. SEGÉDFÜGGVÉNYEK ---
+            function startTimer() {
+                stopTimer();
+                state.elapsedSeconds = 0;
+                document.getElementById('timer-display').textContent = '00:00';
+                state.timerInterval = setInterval(() => {
+                    state.elapsedSeconds++;
+                    document.getElementById('timer-display').textContent = formatTime(state.elapsedSeconds);
+                }, 1000);
+            }
+
+            function stopTimer() {
+                if (state.timerInterval) {
+                    clearInterval(state.timerInterval);
+                    state.timerInterval = null;
+                }
+            }
+
+            function formatTime(sec) {
+                const m = String(Math.floor(sec / 60)).padStart(2, '0');
+                const s = String(sec % 60).padStart(2, '0');
+                return m + ':' + s;
+            }
+
+            function roundRect(ctx, x, y, width, height, radius) {
+                ctx.beginPath();
+                ctx.moveTo(x + radius, y);
+                ctx.lineTo(x + width - radius, y);
+                ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+                ctx.lineTo(x + width, y + height - radius);
+                ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+                ctx.lineTo(x + radius, y + height);
+                ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+                ctx.lineTo(x, y + radius);
+                ctx.quadraticCurveTo(x, y, x + radius, y);
+                ctx.closePath();
+            }
+
+            function shadeHexColor(hex, percent) {
+                const num = parseInt(hex.replace('#', ''), 16);
+                const amt = Math.round(2.55 * percent);
+                const R = Math.max(0, Math.min(255, (num >> 16) + amt));
+                const G = Math.max(0, Math.min(255, ((num >> 8) & 0x00FF) + amt));
+                const B = Math.max(0, Math.min(255, (num & 0x0000FF) + amt));
+                return '#' + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
+            }
+
+            function showError(msg) {
+                const banner = document.getElementById('error-banner');
+                if (banner) {
+                    banner.textContent = msg;
+                    banner.classList.remove('hidden');
+                }
+            }
+
+            // --- 13. AZONNALI INICIALIZÁLÁS (SANDBOXED IFRAME COMPATIBLE) ---
+            function init() {
+                try {
+                    canvas = document.getElementById('game-canvas');
+                    ctx = canvas.getContext('2d');
+
+                    // Nyelv választók (Angol, Magyar, Lengyel)
+                    document.getElementById('lang-en').addEventListener('click', () => setLanguage('en'));
+                    document.getElementById('lang-hu').addEventListener('click', () => setLanguage('hu'));
+                    document.getElementById('lang-pl').addEventListener('click', () => setLanguage('pl'));
+
+                    // Akadály választók
+                    document.querySelectorAll('.obs-btn').forEach(btn => {
+                        btn.addEventListener('click', () => setObstacleMode(btn.dataset.obs));
+                    });
+
+                    // Főmenü és játékvezérlő gombok
+                    document.getElementById('btn-generate').addEventListener('click', startNewGame);
+                    document.getElementById('btn-back-menu').addEventListener('click', backToMenu);
+                    document.getElementById('btn-toggle-view').addEventListener('click', toggleViewMode);
+                    document.getElementById('btn-iso-left').addEventListener('click', () => rotateBoard3D(-1));
+                    document.getElementById('btn-iso-right').addEventListener('click', () => rotateBoard3D(1));
+                    document.getElementById('btn-hint').addEventListener('click', useHint);
+                    document.getElementById('btn-clear').addEventListener('click', clearBoard);
+                    document.getElementById('btn-new-puzzle').addEventListener('click', startNewGame);
+
+                    // Elem forgató / tükröző gombok
+                    document.getElementById('btn-piece-rot-ccw').addEventListener('click', () => rotateSelectedPiece(-1));
+                    document.getElementById('btn-piece-rot-cw').addEventListener('click', () => rotateSelectedPiece(1));
+                    document.getElementById('btn-piece-flip').addEventListener('click', flipSelectedPiece);
+
+                    // Győzelmi modális gombok
+                    document.getElementById('btn-win-next').addEventListener('click', () => {
+                        document.getElementById('victory-modal').classList.add('hidden');
+                        startNewGame();
+                    });
+                    document.getElementById('btn-win-menu').addEventListener('click', () => {
+                        document.getElementById('victory-modal').classList.add('hidden');
+                        backToMenu();
+                    });
+
+                    // Canvas pointer események
+                    canvas.addEventListener('pointermove', (e) => {
+                        if (!state.isWon) updateHoverPosition(e.clientX, e.clientY);
+                    });
+                    canvas.addEventListener('pointerleave', () => {
+                        state.hoverGridPos = null;
+                        drawBoard();
+                    });
+                    canvas.addEventListener('pointerdown', (e) => {
+                        if (state.isWon) return;
+                        if (e.button === 2) {
+                            e.preventDefault();
+                            rotateSelectedPiece(1);
+                            return;
+                        }
+                        const clickedCell = screenToLogicalGrid(e.clientX, e.clientY);
+                        if (!clickedCell) return;
+
+                        const existingPiece = getPieceAtGridCell(clickedCell.r, clickedCell.c);
+                        if (existingPiece) {
+                            selectPiece(existingPiece.id);
+                            updateHoverPosition(e.clientX, e.clientY);
+                            return;
+                        }
+
+                        updateHoverPosition(e.clientX, e.clientY);
+                        if (state.hoverGridPos) {
+                            tryPlaceSelectedAt(state.hoverGridPos.r, state.hoverGridPos.c);
+                        }
+                    });
+                    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+                    // Billentyűzet gyorsbillentyűk
+                    window.addEventListener('keydown', (e) => {
+                        if (document.getElementById('game-screen').classList.contains('hidden') || state.isWon) return;
+                        const key = e.key.toLowerCase();
+                        if (key === 'r') rotateSelectedPiece(1);
+                        else if (key === 'f') flipSelectedPiece();
+                        else if (key === 'q') rotateBoard3D(-1);
+                        else if (key === 'e') rotateBoard3D(1);
+                        else if (key === 'v') toggleViewMode();
+                    });
+
+                    // Méretezés figyelése
+                    const wrapper = document.getElementById('canvas-wrapper');
+                    if (window.ResizeObserver && wrapper) {
+                        const ro = new ResizeObserver(() => resizeCanvas());
+                        ro.observe(wrapper);
+                    }
+                    window.addEventListener('resize', resizeCanvas);
+
+                    setLanguage('hu');
+                    setObstacleMode('few');
+                } catch (err) {
+                    showError("Inicializálási hiba: " + err.message);
+                }
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', init);
+            } else {
+                init();
+            }
+        })();
+    </script>
+</body>
+</html>
