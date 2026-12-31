@@ -69,13 +69,29 @@
 //  genre     one word: "Puzzle", "Action", ...
 //  tags      up to 4: ["retro", "chess"]
 //  controls  e.g. "Keyboard · Touch"
-//  scoreKey  localStorage key holding the best score as a plain number ("" = none)
+//  scoreKey  localStorage key(s) of a high score list ("" = none)
 
 const GAMES = [
-  { folder: "duskanddawn",        title: "Dusk & Dawn",            cover: "duskanddawn/cover.png", desc: "Light the street lamps at dusk, put them out at dawn.", genre: "Puzzle", tags: ["logic", "lights out", "story mode"], controls: "Mouse · Touch", scoreKey: "" },
-  { folder: "sparksentinel",      title: "Spark Sentinel",         cover: "", desc: "", genre: "", tags: [], controls: "", scoreKey: "" },
-  { folder: "t700",               title: "T700",                   cover: "", desc: "", genre: "", tags: [], controls: "", scoreKey: "" },
-  { folder: "theballsoftherings", title: "The Balls of the Rings", cover: "", desc: "", genre: "", tags: [], controls: "", scoreKey: "" }
+  { folder: "duskanddawn", title: "Dusk & Dawn", cover: "duskanddawn/duskanddawn-cover.png",
+    desc: "Light the street lamps at dusk, put them out at dawn.",
+    genre: "Puzzle", tags: ["logic", "lights out", "story mode"], controls: "Mouse · Touch", scoreKey: "" },
+  { folder: "sparksentinel", title: "Spark Sentinel", cover: "sparksentinel/sparksentinel-cover.jpg",
+    desc: "Catch falling energy blocks on a retro LCD handheld.",
+    genre: "Arcade", tags: ["retro", "lcd", "black and white"], controls: "Keyboard · Touch",
+    scoreKey: ["spark_sentinel_hs_a_v2", "spark_sentinel_hs_b_v2"] },
+  { folder: "t700", title: "T-700", cover: "t700/t700-cover.jpg",
+    desc: "A mail robot collects letters and pushes parcels to the truck.",
+    genre: "Puzzle", tags: ["sokoban", "random levels", "robot"], controls: "Keyboard · Touch", scoreKey: "" },
+  { folder: "tyler2k", title: "Tyler 2K", cover: "tyler2k/tyler2k-cover.jpg",
+    desc: "Fill the whole board with coloured pieces, without overlaps.",
+    genre: "Puzzle", tags: ["polyomino", "tiles", "3D view"], controls: "Keyboard · Mouse · Touch", scoreKey: "" },
+  { folder: "tyler3k", title: "Tyler 3K", cover: "tyler3k/tyler3k-cover.jpg",
+    desc: "Topple the old towers to clear the site for a new park.",
+    genre: "Puzzle", tags: ["grid", "demolition", "3D view"], controls: "Keyboard · Mouse · Touch", scoreKey: "" },
+  { folder: "theballsoftherings", title: "The Balls of the Rings", cover: "theballsoftherings/theballsoftherings-cover.jpg",
+    desc: "Turn the ring and carry each ball home to its own colour.",
+    genre: "Puzzle", tags: ["reflex", "runes", "timed"], controls: "Keyboard · Mouse · Touch",
+    scoreKey: "tbotr_highscores_v4" }
 ];
 
   // Controls appear only once the collection is big enough to need them.
@@ -103,12 +119,16 @@ const GAMES = [
     return b;
   }
 
-  function bestScore(key) {
-    if (!key) return null;
-    try {
-      const raw = localStorage.getItem(key);
-      return raw !== null && raw.trim() !== "" && Number.isFinite(Number(raw)) ? Number(raw) : null;
-    } catch { return null; }
+  function bestScore(keys) {
+    const found = [];
+    const collect = v => {
+      if (Number.isFinite(v)) found.push(v);
+      else if (v && typeof v === "object") Object.values(v).forEach(collect);
+    };
+    [].concat(keys || []).forEach(key => {
+      try { collect(JSON.parse(localStorage.getItem(key))); } catch {}
+    });
+    return found.length ? Math.max(...found) : null;
   }
 
   function card(game, index) {
