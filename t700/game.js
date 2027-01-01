@@ -1,10 +1,10 @@
 'use strict';
-/* T-700 – postai Sokoban, generált pályákkal
-   # fal   T teherautó (csak csomag mehet bele)   M postaláda (játékos rálép, leadja a leveleket)
-   $ csomag   L levél   @ játékos   szóköz: padló */
+/* T-700 – a mail robot Sokoban with generated levels
+   # wall   T truck (only parcels go in)   M mailbox (the robot steps on it to post letters)
+   $ parcel   L letter   @ robot   space: floor */
 (function (root) {
 
-  /* ---------- logika ---------- */
+  /* ---------- logic ---------- */
 
   function parseLevel(def) {
     const rows = def.rows, h = rows.length, w = Math.max.apply(null, rows.map(r => r.length));
@@ -59,7 +59,7 @@
     return lv.cells[y * lv.w + x];
   }
 
-  // Egy lépés; null, ha nem lehetséges.
+  // One step; null if it is not possible.
   function applyMove(lv, s, dx, dy) {
     const nx = s.px + dx, ny = s.py + dy;
     const c = cellAt(lv, nx, ny);
@@ -97,20 +97,18 @@
     return s.px + ',' + s.py + '|' + b + '|' + l + '|' + (s.carried > 0 ? 1 : 0);
   }
 
-  /* ---------- pályagenerátor ----------
-     A pályát visszafelé építjük: a megoldott állapotból (minden csomag a teherautóban)
-     „kihúzzuk” a csomagokat (a tolás fordítottja). A fordított lépések sorozata megfordítva
-     egy érvényes tolássorozat, tehát a pálya biztosan megoldható. A leveleket utána tesszük
-     le (előbb összeszedi mindet, leadja, aztán jön a csomagtolás), és a kész megoldást
-     le is játsszuk a valódi szabályokkal; ha bármi nem stimmel, a kísérlet eldobódik. */
+  /* ---------- level generator ----------
+     Levels are built backwards: starting from the solved state (every parcel in the truck),
+     parcels are pulled out (the reverse of a push), so the level is always solvable.
+     Letters are placed afterwards, and the finished solution is replayed with the real rules. */
 
   const DIFFS = {
-    konnyu:  { label: 'Könnyű',  w: 8,  h: 7, boxes: 1, letters: [1, 2], walls: [0, 2], pulls: [6, 9],   truck: 2, minDist: 3, minRef: 22,  desc: '1 csomag, kis raktár' },
-    kozepes: { label: 'Közepes', w: 10, h: 8, boxes: 2, letters: [2, 3], walls: [3, 5], pulls: [12, 18], truck: 2, minDist: 3, minRef: 50,  desc: '2 csomag, oszlopok és levelek az úton' },
-    nehez:   { label: 'Nehéz',   w: 12, h: 9, boxes: 3, letters: [3, 5], walls: [5, 8], pulls: [26, 36], truck: 1, minDist: 3, minRef: 110, desc: '3 csomag, szűk járatok, egyetlen rakodónyílás' }
+    easy:   { label: 'Easy',   w: 8,  h: 7, boxes: 1, letters: [1, 2], walls: [0, 2], pulls: [6, 9],   truck: 2, minDist: 3, minRef: 22,  desc: '1 parcel, small depot' },
+    medium: { label: 'Medium', w: 10, h: 8, boxes: 2, letters: [2, 3], walls: [3, 5], pulls: [12, 18], truck: 2, minDist: 3, minRef: 50,  desc: '2 parcels, pillars and letters in the way' },
+    hard:   { label: 'Hard',   w: 12, h: 9, boxes: 3, letters: [3, 5], walls: [5, 8], pulls: [26, 36], truck: 1, minDist: 3, minRef: 110, desc: '3 parcels, tight aisles, a single loading bay' }
   };
 
-  const FALLBACK = { name: 'Tartalék', ref: 15, rows: [
+  const FALLBACK = { name: 'Spare', ref: 15, rows: [
     '#####TT#####', '#          #', '#  @   L   #', '#      $   #', '#   M      #', '############' ] };
 
   function mulberry32(a) {
@@ -134,7 +132,7 @@
     for (let x = 0; x < W; x++) { g[id(x, 0)] = '#'; g[id(x, H - 1)] = '#'; }
     for (let y = 0; y < H; y++) { g[id(0, y)] = '#'; g[id(W - 1, y)] = '#'; }
 
-    // akadályok (1-2 cellás oszlopok)
+    // obstacles (pillars of 1-2 cells)
     const nw = ri(D.walls[0], D.walls[1]);
     for (let k = 0; k < nw; k++) {
       const x = ri(2, W - 3), y = ri(2, H - 3);
@@ -145,7 +143,7 @@
       }
     }
 
-    // teherautó a pálya szélén
+    // truck on the edge
     const side = ri(0, 3), horiz = side < 2, span = horiz ? W : H;
     const start = ri(2, span - 2 - D.truck), tc = [];
     for (let k = 0; k < D.truck; k++) {
@@ -156,7 +154,7 @@
     }
     const nearT = (x, y) => tc.some(([tx, ty]) => Math.abs(tx - x) <= 1 && Math.abs(ty - y) <= 1);
 
-    // postaláda: a szélen vagy a pálya belsejében
+    // mailbox: on the edge or inside
     let mailbox = null;
     if (rnd() < 0.5) {
       const cand = [];
@@ -175,7 +173,7 @@
     const M = id(mailbox[0], mailbox[1]);
     g[M] = 'M';
 
-    // összefüggő járható terület?
+    // is the walkable area connected?
     const walk = i => g[i] === ' ' || g[i] === 'M';
     const walkable = [];
     for (let i = 0; i < N; i++) if (walk(i)) walkable.push(i);
@@ -194,7 +192,7 @@
       if (cnt !== walkable.length) return null;
     }
 
-    // --- fordított generálás ---
+    // --- reverse generation ---
     const boxes = [];
     let loaded = D.boxes;
     const occ = i => boxes.indexOf(i) >= 0;
@@ -265,13 +263,13 @@
       if (Math.min(...tc.map(([tx, ty]) => Math.abs(tx - qx) + Math.abs(ty - qy))) < D.minDist) return null;
     }
 
-    // játékos kezdőhelye: bárhol, ahová a fordított végállapotból el lehet jutni
+    // robot start: anywhere reachable from the final reverse state
     const R0 = reachFrom(player);
     const startCands = floors.filter(i => R0[i]);
     if (!startCands.length) return null;
     const P0 = pick(startCands);
 
-    // levelek: részben a csomagok útvonalán (előbb össze kell szedni őket)
+    // letters: partly on the parcel routes (so they must be collected first)
     const nl = ri(D.letters[0], D.letters[1]);
     const pathSet = new Set();
     plan.forEach(({ a, d }) => {
@@ -304,7 +302,7 @@
       rows.push(r);
     }
 
-    // --- a kész megoldás lejátszása a valódi szabályokkal ---
+    // --- replay the solution with the real rules ---
     const lv = parseLevel({ name: '', rows });
     let s = lv.start;
     const moves = [];
@@ -354,7 +352,7 @@
   }
 
   function generate(diffKey, seed) {
-    const D = DIFFS[diffKey] || DIFFS.konnyu;
+    const D = DIFFS[diffKey] || DIFFS.easy;
     for (let t = 0; t < 600; t++) {
       const rnd = mulberry32((seed * 7919 + t * 104729) >>> 0);
       const r = attempt(D, rnd);
@@ -363,7 +361,21 @@
     return FALLBACK;
   }
 
-  const Logic = { DIFFS, generate, parseLevel, applyMove, isWon, stateKey, clone };
+  function liveCells(lv) {
+    const live = new Set(), q = [];
+    lv.cells.forEach((c, i) => { if (c === 'T') { live.add(i); q.push(i); } });
+    while (q.length) {
+      const c = q.pop(), x = c % lv.w, y = (c / lv.w) | 0;
+      for (const [dx, dy] of D4) {
+        const ax = x - dx, ay = y - dy, p = cellAt(lv, ax - dx, ay - dy), a = ay * lv.w + ax;
+        if (cellAt(lv, ax, ay) !== ' ' || p === '#' || p === 'T' || live.has(a)) continue;
+        live.add(a); q.push(a);
+      }
+    }
+    return live;
+  }
+
+  const Logic = { DIFFS, generate, parseLevel, applyMove, isWon, stateKey, clone, liveCells };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logic;
   if (typeof document === 'undefined') return;
 
@@ -371,34 +383,86 @@
 
   const $ = id => document.getElementById(id);
   const canvas = $('cv'), ctx = canvas.getContext('2d');
+  const dark = document.createElement('canvas'), dctx = dark.getContext('2d');
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  const STORE = 't700-v3', SAVE = 't700-save';
 
-  let diff = 'konnyu', seed = 1, lv, state, history, won, ts = 48, vis, particles = [], bump = 0, bumpDir = [0, 0], trucks = [];
-  let progress = { solved: { konnyu: 0, kozepes: 0, nehez: 0 }, best: {}, last: 'konnyu' };
-  try {
-    const p = JSON.parse(localStorage.getItem('t700-progress2'));
-    if (p && p.solved) progress = Object.assign(progress, p);
-  } catch (e) {}
-  function save() { try { localStorage.setItem('t700-progress2', JSON.stringify(progress)); } catch (e) {} }
-  const levelKey = () => diff + '-' + seed;
+  let diff = 'easy', seed = 1, night = false, lv, state, history = [], won = true, ts = 48, vis, particles = [], bump = 0, bumpDir = [0, 0], trucks = [], live = new Set(), stuck = false;
+
+  function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+  function write(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+
+  const data = Object.assign({ levels: {}, streak: {}, bestStreak: {}, night: false, sound: true }, read(STORE));
+  // bring over records from the earlier version of the game
+  const old = read('t700-progress2');
+  if (old && old.best && !read(STORE)) {
+    const names = { konnyu: 'easy', kozepes: 'medium', nehez: 'hard' };
+    Object.keys(old.best).forEach(k => {
+      const [d, s] = k.split('-');
+      if (names[d]) data.levels['day-' + names[d] + '-' + s] = { moves: old.best[k], stars: 0 };
+    });
+    write(STORE, data);
+  }
+  let saved = read(SAVE);   // unfinished level, if any
+
+  const shiftName = n => n ? 'night' : 'day';
+  const levelKey = () => shiftName(night) + '-' + diff + '-' + seed;
   const randomSeed = () => 1 + Math.floor(Math.random() * 9999);
+  const isOpen = id => !$(id).classList.contains('hidden');
+  const anyOverlay = () => ['home', 'panel', 'win'].some(isOpen);
+  function setHash(h) { try { window.history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) {} }
 
-  function loadLevel(d, s) {
-    if (!DIFFS[d]) d = 'konnyu';
-    diff = d; seed = s; progress.last = d; save();
+  /* ---------- sound (synthesised, no files) ---------- */
+  let audio = null;
+  function sound(kind) {
+    if (!data.sound) return;
+    const S = { step: [[150], 'triangle', .05, .05], push: [[95, 80], 'square', .05, .07], bump: [[60], 'square', .06, .08],
+      letter: [[880, 1320], 'square', .04, .06], post: [[523, 659, 784], 'triangle', .1, .08], load: [[330, 494], 'triangle', .12, .1],
+      warn: [[220, 160], 'sawtooth', .07, .16], win: [[523, 659, 784, 1047], 'square', .05, .12] }[kind];
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      S[0].forEach((f, k) => {
+        const t = audio.currentTime + k * S[3], o = audio.createOscillator(), g = audio.createGain();
+        o.type = S[1]; o.frequency.value = f;
+        g.gain.setValueAtTime(S[2], t); g.gain.exponentialRampToValueAtTime(.001, t + S[3] * 1.4);
+        o.connect(g).connect(audio.destination); o.start(t); o.stop(t + S[3] * 1.5);
+      });
+    } catch (e) {}
+  }
+
+  /* ---------- level handling ---------- */
+  function setShift(n) { night = n; document.body.classList.toggle('night', n); }
+
+  function loadLevel(d, s, n, resume) {
+    if (!DIFFS[d]) d = 'easy';
+    diff = d; seed = s; setShift(n);
     lv = parseLevel(generate(d, s));
-    state = clone(lv.start); history = []; won = false; particles = [];
+    live = liveCells(lv);
+    state = clone(lv.start); history = [];
+    if (resume) { state = clone(resume.state); history = resume.history || []; }
+    won = false; particles = [];
     vis = {
       px: state.px, py: state.py, fx: state.fx, fy: state.fy,
-      b: state.boxes.map(b => ({ x: b.x, y: b.y, a: 1 })),
-      l: state.letters.map(l => ({ x: l.x, y: l.y, a: 1 }))
+      b: state.boxes.map(b => ({ x: b.x, y: b.y, a: b.in ? 0 : 1 })),
+      l: state.letters.map(l => ({ x: l.x, y: l.y, a: l.got ? 0 : 1 }))
     };
     trucks = findTrucks();
-    $('win').classList.add('hidden'); $('menu').classList.add('hidden');
-    try { if (location.hash !== '#' + levelKey()) location.hash = levelKey(); } catch (e) {}
+    closeAll(); setHash((night ? 'night-' : '') + diff + '-' + seed);
     resize(); hud();
   }
-  function newLevel(d) { loadLevel(d || diff, randomSeed()); }
+
+  // Throwing away a started level ends the three-star streak.
+  function discardSaved() {
+    if (!saved) return;
+    data.streak[shiftName(saved.night) + '-' + saved.diff] = 0;
+    saved = null; write(STORE, data); write(SAVE, null);
+  }
+  function newLevel(d) { discardSaved(); loadLevel(d || diff, randomSeed(), d ? data.night : night); }
+  function remember() {
+    saved = { diff, seed, night, state, history: history.slice(-100) };
+    write(SAVE, saved);
+  }
 
   function findTrucks() {
     const seen = new Set(), out = [];
@@ -425,16 +489,18 @@
   }
 
   function hud() {
-    const nB = state.boxes.length, nL = state.letters.length;
-    $('lvl').textContent = DIFFS[diff].label + ' · #' + seed;
+    const nB = state.boxes.length, nL = state.letters.length, rec = data.levels[levelKey()];
+    $('lvl').textContent = (night ? '☾ Night · ' : '☀ Day · ') + DIFFS[diff].label + ' · #' + seed;
     $('moves').textContent = state.moves;
     $('pushes').textContent = state.pushes;
     $('carry').textContent = state.carried;
     $('letters').textContent = state.delivered + '/' + nL;
     $('boxes').textContent = state.boxes.filter(b => b.in).length + '/' + nB;
     $('ref').textContent = lv.ref || '–';
-    $('best').textContent = progress.best[levelKey()] || '–';
+    $('best').textContent = rec ? rec.moves : '–';
     $('undo').disabled = history.length === 0;
+    stuck = state.boxes.some(b => !b.in && !live.has(b.y * lv.w + b.x));
+    $('warn').classList.toggle('hidden', !stuck);
   }
 
   function spark(x, y, color, n) {
@@ -445,55 +511,118 @@
   }
 
   function doMove(dx, dy) {
-    if (won) return;
+    if (won || anyOverlay()) return;
     vis.fx = dx; vis.fy = dy;
     const ns = applyMove(lv, state, dx, dy);
-    if (!ns) { bump = 1; bumpDir = [dx, dy]; return; }
-    ns.letters.forEach((l, i) => { if (l.got && !state.letters[i].got) spark(l.x + .5, l.y + .5, '#f2a900', 10); });
-    ns.boxes.forEach((b, i) => { if (b.in && !state.boxes[i].in) spark(b.x + .5, b.y + .5, '#3b9be0', 24); });
+    if (!ns) { bump = 1; bumpDir = [dx, dy]; sound('bump'); return; }
+    let kind = ns.pushes > state.pushes ? 'push' : 'step';
+    ns.letters.forEach((l, i) => { if (l.got && !state.letters[i].got) { spark(l.x + .5, l.y + .5, '#f2a900', 10); kind = 'letter'; } });
+    ns.boxes.forEach((b, i) => { if (b.in && !state.boxes[i].in) { spark(b.x + .5, b.y + .5, '#3b9be0', 24); kind = 'load'; } });
     if (ns.delivered > state.delivered) {
+      kind = 'post';
       for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) if (cellAt(lv, x, y) === 'M') spark(x + .5, y + .4, '#e8501f', 22);
     }
+    const wasStuck = stuck;
     history.push(state); state = ns; hud();
-    if (isWon(state)) {
-      won = true;
-      const k = levelKey();
-      if (!progress.best[k] || state.moves < progress.best[k]) progress.best[k] = state.moves;
-      progress.solved[diff] = (progress.solved[diff] || 0) + 1;
-      save();
-      setTimeout(showWin, 650);
+    sound(stuck && !wasStuck ? 'warn' : kind);
+    if (isWon(state)) finishLevel(); else remember();
+  }
+
+  function finishLevel() {
+    won = true;
+    const k = levelKey(), group = shiftName(night) + '-' + diff, before = data.levels[k];
+    const stars = state.moves <= lv.ref ? 3 : state.moves <= lv.ref * 1.25 ? 2 : 1;
+    data.levels[k] = { moves: before ? Math.min(before.moves, state.moves) : state.moves, stars: Math.max(stars, before ? before.stars : 0) };
+    if (!before) {
+      data.streak[group] = stars === 3 ? (data.streak[group] || 0) + 1 : 0;
+      data.bestStreak[group] = Math.max(data.bestStreak[group] || 0, data.streak[group]);
     }
+    saved = null; write(SAVE, null); write(STORE, data); hud();
+    const mine = lv;
+    setTimeout(() => {
+      if (lv !== mine || !won || anyOverlay()) return;
+      $('stars').textContent = '★★★'.slice(0, stars) + '☆☆☆'.slice(0, 3 - stars);
+      $('wintext').textContent = 'Moves: ' + state.moves + ' · Pushes: ' + state.pushes + ' · Target: ' + lv.ref + ' · Best: ' + data.levels[k].moves;
+      $('win').classList.remove('hidden'); $('next').focus(); sound('win');
+    }, 650);
   }
 
-  function undo() { if (won || !history.length) return; state = history.pop(); hud(); }
-  function restart() { loadLevel(diff, seed); }
+  function undo() { if (won || anyOverlay() || !history.length) return; state = history.pop(); hud(); remember(); }
+  function restart() { loadLevel(diff, seed, night); remember(); }
 
-  function showWin() {
-    $('wintext').textContent = 'Lépések: ' + state.moves + ' · Tolások: ' + state.pushes +
-      (lv.ref ? ' · Referencia: ' + lv.ref : '') + ' · Rekord: ' + progress.best[levelKey()];
-    $('win').classList.remove('hidden');
+  /* ---------- menus ---------- */
+  function closeAll() { ['home', 'panel', 'win'].forEach(id => $(id).classList.add('hidden')); }
+
+  function homeLabels() {
+    $('m-continue').disabled = !saved;
+    $('m-shift').textContent = data.night ? '☾ Night Shift' : '☀ Day Shift';
+    $('m-shift').setAttribute('aria-label', 'Shift: ' + shiftName(data.night) + '. Press to switch.');
+    $('m-sound').textContent = 'Sound: ' + (data.sound ? 'on' : 'off');
+  }
+  function showHome() {
+    closeAll(); setShift(data.night); homeLabels(); setHash('');
+    $('home').classList.remove('hidden');
+    (saved ? $('m-continue') : $('m-new')).focus();
   }
 
-  function showMenu() {
-    const g = $('levelgrid'); g.innerHTML = '';
+  function panel(title, html, buttons) {
+    $('home').classList.add('hidden');
+    $('ptitle').textContent = title; $('pbody').innerHTML = html;
+    const row = $('pbtns'); row.innerHTML = '';
+    (buttons || [['Back', showHome]]).forEach(([label, action]) => {
+      const b = document.createElement('button'); b.textContent = label; b.onclick = action; row.appendChild(b);
+    });
+    $('panel').classList.remove('hidden');
+    row.firstElementChild.focus();
+  }
+
+  function chooseLevel() {
+    panel('New Game', '<p>' + (data.night ? 'Night Shift: you only see what your lamp lights.' : 'Day Shift: the whole depot is lit.') + '</p><div id="levelgrid"></div>');
     Object.keys(DIFFS).forEach(k => {
       const D = DIFFS[k], b = document.createElement('button');
-      b.className = 'lv' + (k === diff ? ' cur' : '');
-      b.innerHTML = '<b>' + D.label + '</b><span>' + D.desc + '</span><small>Megoldva: ' + (progress.solved[k] || 0) + '</small>';
+      b.className = 'lv';
+      b.innerHTML = '<b>' + D.label + '</b><span>' + D.desc + '</span>';
       b.onclick = () => newLevel(k);
-      g.appendChild(b);
+      $('levelgrid').appendChild(b);
     });
-    $('code').textContent = '#' + levelKey();
-    $('menu').classList.remove('hidden');
+  }
+  function newGame() {
+    if (!saved) return chooseLevel();
+    panel('Abandon shift?', '<p>Your unfinished level will be lost.</p>', [['Keep it', showHome], ['Start new', chooseLevel]]);
+  }
+  function resume() { if (saved) loadLevel(saved.diff, saved.seed, saved.night, saved); }
+
+  function highScores() {
+    const block = n => {
+      const rows = Object.keys(DIFFS).map(d => {
+        const prefix = shiftName(n) + '-' + d + '-';
+        const done = Object.keys(data.levels).filter(k => k.startsWith(prefix)).map(k => data.levels[k]);
+        const stars = done.reduce((s, r) => s + r.stars, 0);
+        return '<tr><td>' + DIFFS[d].label + '</td><td>' + done.length + '</td><td>' + stars + '</td><td>' + (data.bestStreak[shiftName(n) + '-' + d] || 0) + '</td></tr>';
+      }).join('');
+      return '<h3>' + (n ? '☾ Night Shift' : '☀ Day Shift') + '</h3><table><tr><th></th><th>Solved</th><th>Stars</th><th>3★ streak</th></tr>' + rows + '</table>';
+    };
+    panel('High Scores', block(false) + block(true));
   }
 
-  /* ---------- rajzolás (napsütötte raktár) ---------- */
+  function howTo() {
+    panel('How to play', '<ul>' +
+      '<li><b>✉ Letters:</b> step on one to pick it up (carry as many as you like), then take them to the <b>mailbox</b>.</li>' +
+      '<li><b>📦 Parcels:</b> push them into the <b>truck</b>. They cannot be pulled, or pushed through walls, letters, the mailbox or another parcel.</li>' +
+      '<li><b>Stars:</b> 3 for reaching the target number of moves, 2 for within a quarter more, 1 for finishing. Undone moves do not count.</li>' +
+      '<li><b>☾ Night Shift:</b> your lamp lights the floor around you and ahead. Walls show faintly, and small beacons mark the mailbox (red) and the truck (amber). Bumping into a wall turns you without using a move.</li>' +
+      '<li><b>Stuck parcel:</b> you are warned when a parcel can no longer reach the truck.</li>' +
+      '<li><b>Controls:</b> arrows or WASD, swipe or on-screen buttons. Z undo, R restart, N new level, Esc menu.</li></ul>');
+  }
+
+  /* ---------- drawing (the depot) ---------- */
 
   function resize() {
     const st = $('stage'), dpr = window.devicePixelRatio || 1;
     ts = Math.max(20, Math.min(72, Math.floor(Math.min(st.clientWidth / lv.w, st.clientHeight / lv.h))));
     canvas.style.width = lv.w * ts + 'px'; canvas.style.height = lv.h * ts + 'px';
-    canvas.width = lv.w * ts * dpr; canvas.height = lv.h * ts * dpr;
+    canvas.width = dark.width = lv.w * ts * dpr; canvas.height = dark.height = lv.h * ts * dpr;
+    dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -640,7 +769,7 @@
     ctx.restore();
   }
 
-  // napsugarak az ablakokból
+  // sunbeams from the windows
   function drawSun(time) {
     const W = lv.w * ts, H = lv.h * ts, drift = Math.sin(time / 4000) * ts * .6;
     ctx.save();
@@ -656,8 +785,38 @@
   }
 
   let last = performance.now();
+  // Night Shift: darkness with a lamp around the robot and a beam ahead of it.
+  function drawNight(time) {
+    const W = lv.w * ts, H = lv.h * ts, X = (vis.px + .5) * ts, Y = (vis.py + .5) * ts;
+    dctx.globalCompositeOperation = 'source-over';
+    dctx.clearRect(0, 0, W, H);
+    dctx.fillStyle = 'rgba(8,10,28,.992)'; dctx.fillRect(0, 0, W, H);
+    dctx.globalCompositeOperation = 'destination-out';
+    const glow = dctx.createRadialGradient(X, Y, ts * .6, X, Y, ts * 1.9);
+    glow.addColorStop(0, 'rgba(0,0,0,1)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+    dctx.fillStyle = glow; dctx.beginPath(); dctx.arc(X, Y, ts * 1.9, 0, 6.283); dctx.fill();
+    const angle = Math.atan2(vis.fy, vis.fx);
+    const beam = dctx.createRadialGradient(X, Y, ts * .5, X, Y, ts * 4);
+    beam.addColorStop(0, 'rgba(0,0,0,1)'); beam.addColorStop(.65, 'rgba(0,0,0,.8)'); beam.addColorStop(1, 'rgba(0,0,0,0)');
+    dctx.fillStyle = beam; dctx.beginPath(); dctx.moveTo(X, Y); dctx.arc(X, Y, ts * 4, angle - .48, angle + .48); dctx.closePath(); dctx.fill();
+    ctx.drawImage(dark, 0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(150,165,215,.22)'; ctx.lineWidth = 1;
+    for (let i = 0; i < lv.cells.length; i++)
+      if (lv.cells[i] === '#' && lv.wall[i]) ctx.strokeRect((i % lv.w) * ts + 1.5, ((i / lv.w) | 0) * ts + 1.5, ts - 3, ts - 3);
+    const beacon = (x, y, color) => {
+      ctx.globalAlpha = .55 + .35 * Math.sin(time / 350);
+      ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = ts * .35;
+      ctx.beginPath(); ctx.arc(x * ts, y * ts, ts * .09, 0, 6.283); ctx.fill();
+      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    };
+    lv.cells.forEach((c, i) => { if (c === 'M') beacon(i % lv.w + .5, ((i / lv.w) | 0) + .2, '#ff4d3d'); });
+    trucks.forEach(t => beacon((t.x0 + t.x1 + 1) / 2, (t.y0 + t.y1 + 1) / 2, '#ffb52e'));
+  }
+
   function frame(time) {
     const dt = Math.min(.05, (time - last) / 1000); last = time;
+    if (!lv) { requestAnimationFrame(frame); return; }
     const k = 1 - Math.exp(-dt * 22);
     vis.px += (state.px - vis.px) * k; vis.py += (state.py - vis.py) * k;
     state.boxes.forEach((b, i) => {
@@ -684,7 +843,7 @@
     state.boxes.forEach((b, i) => { const v = vis.b[i]; if (v.a > .02) drawBox(v.x, v.y, v.a); });
     const bx = bump * bumpDir[0] * .08, by = bump * bumpDir[1] * .08;
     drawRobot(vis.px + bx, vis.py + by, vis.fx, vis.fy, state.carried, time);
-    drawSun(time);
+    if (night) drawNight(time); else drawSun(time);
     particles.forEach(p => {
       ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color;
       ctx.fillRect(p.x * ts - 2, p.y * ts - 2, 4, 4);
@@ -693,7 +852,7 @@
     requestAnimationFrame(frame);
   }
 
-  /* ---------- bemenet ---------- */
+  /* ---------- input ---------- */
 
   const KEYS = {
     ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
@@ -701,12 +860,12 @@
   };
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!$('menu').classList.contains('hidden')) { if (e.key === 'Escape') $('menu').classList.add('hidden'); return; }
+    if (anyOverlay()) { if (e.key === 'Escape' && !isOpen('home')) showHome(); return; }
     if (KEYS[e.key]) { e.preventDefault(); const d = DIRS[KEYS[e.key]]; doMove(d[0], d[1]); }
     else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace' || e.key === 'u') { e.preventDefault(); undo(); }
     else if (e.key === 'r' || e.key === 'R') restart();
     else if (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && won)) newLevel();
-    else if (e.key === 'Escape') showMenu();
+    else if (e.key === 'Escape') showHome();
   });
   document.querySelectorAll('[data-dir]').forEach(b => {
     b.addEventListener('pointerdown', e => { e.preventDefault(); const d = DIRS[b.dataset.dir]; doMove(d[0], d[1]); });
@@ -721,21 +880,28 @@
   });
   canvas.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 
-  $('undo').onclick = undo; $('restart').onclick = restart; $('menubtn').onclick = showMenu;
+  $('undo').onclick = undo; $('restart').onclick = restart; $('menubtn').onclick = showHome;
   $('newbtn').onclick = () => newLevel(); $('next').onclick = () => newLevel(); $('again').onclick = restart;
-  $('winmenu').onclick = showMenu; $('closemenu').onclick = () => $('menu').classList.add('hidden');
-  window.addEventListener('resize', resize);
+  $('winmenu').onclick = showHome;
+  $('m-new').onclick = newGame; $('m-continue').onclick = resume; $('m-scores').onclick = highScores; $('m-help').onclick = howTo;
+  $('m-shift').onclick = () => { data.night = !data.night; write(STORE, data); setShift(data.night); homeLabels(); };
+  $('m-sound').onclick = () => { data.sound = !data.sound; write(STORE, data); homeLabels(); sound('letter'); };
+  window.addEventListener('resize', () => { if (lv) resize(); });
 
   function fromHash() {
-    const m = /^#?(konnyu|kozepes|nehez)-(\d{1,5})$/.exec(location.hash || '');
-    return m ? [m[1], parseInt(m[2], 10)] : null;
+    const m = /^#?(night-)?(easy|medium|hard|konnyu|kozepes|nehez)-(\d{1,5})$/.exec(location.hash || '');
+    if (!m) return null;
+    const names = { konnyu: 'easy', kozepes: 'medium', nehez: 'hard' };
+    return { d: names[m[2]] || m[2], s: parseInt(m[3], 10), n: !!m[1] };
   }
-  window.addEventListener('hashchange', () => {
+  function openShared() {
     const h = fromHash();
-    if (h && (h[0] !== diff || h[1] !== seed)) loadLevel(h[0], h[1]);
-  });
+    if (!h || (lv && h.d === diff && h.s === seed && h.n === night)) return false;
+    if (saved && saved.diff === h.d && saved.seed === h.s && saved.night === h.n) return false;
+    loadLevel(h.d, h.s, h.n); return true;
+  }
+  window.addEventListener('hashchange', openShared);
 
-  const h0 = fromHash();
-  if (h0) loadLevel(h0[0], h0[1]); else loadLevel(progress.last || 'konnyu', randomSeed());
+  if (!openShared()) showHome();
   requestAnimationFrame(frame);
 })(this);
