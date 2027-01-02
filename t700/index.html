@@ -20,16 +20,11 @@
   @media (max-width:560px) { header { gap:6px; padding:8px 10px; } h1 { font-size:20px; } .stats { margin-left:0; width:100%; justify-content:space-between; gap:4px; } .stats span { font-size:9px; letter-spacing:0; } button { padding:6px 8px; } }
   .btns { display:flex; gap:8px; flex-wrap:wrap; }
   button { font:inherit; font-size:13px; color:var(--txt); background:#fff; border:1px solid #d9c590; border-radius:6px; padding:7px 12px; cursor:pointer; }
-  button:hover:not(:disabled) { border-color:var(--red); background:#fff4e6; } button:disabled { opacity:.4; cursor:default; }
+  button:disabled { opacity:.4; cursor:default; }
   button.primary { background:var(--red); border-color:var(--red); color:#fff; font-weight:bold; }
   #stage { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:10px; background:
     radial-gradient(ellipse at 30% 0%, #fff8d0 0%, rgba(255,248,208,0) 55%), radial-gradient(ellipse at center, #fbefcb 0%, #efdca8 100%); }
   canvas { touch-action:none; border-radius:6px; box-shadow:0 0 0 3px #a8704a, 0 10px 30px rgba(120,80,20,.3); }
-  #dpad { display:none; grid-template-columns:repeat(3,56px); grid-template-rows:repeat(2,50px); gap:6px; justify-content:center; padding:8px; background:var(--panel); }
-  #dpad button { font-size:20px; padding:0; touch-action:none; }
-  #dpad [data-dir=up] { grid-column:2; } #dpad [data-dir=left] { grid-column:1; grid-row:2; }
-  #dpad [data-dir=down] { grid-column:2; grid-row:2; } #dpad [data-dir=right] { grid-column:3; grid-row:2; }
-  @media (pointer:coarse) { #dpad { display:grid; } }
   .overlay { position:fixed; inset:0; background:rgba(90,60,10,.45); display:flex; align-items:center; justify-content:center; z-index:5; padding:16px; }
   .overlay.hidden { display:none; }
   .card { background:var(--panel); border:2px solid var(--line); border-radius:12px; padding:24px; max-width:560px; width:100%; text-align:center; box-shadow:0 10px 40px rgba(120,80,20,.35); }
@@ -62,6 +57,17 @@
   body.night .lv.cur { background:#222848; }
   body.night #stage { background:radial-gradient(ellipse at center,#191e3a 0%,#0b0d1c 100%); }
   body.night canvas { box-shadow:0 0 0 3px #3d4570, 0 10px 30px rgba(0,0,0,.6); }
+  @media (hover:hover) {
+    button:hover:not(:disabled) { border-color:var(--red); background:#fff4e6; }
+    body.night button:hover:not(:disabled) { background:#2f3766; }
+    button.primary:hover:not(:disabled), body.night button.primary:hover:not(:disabled) { background:#b92a18; }
+  }
+  /* the game screen never scrolls; only long dialogs do */
+  html, body { overflow:hidden; }
+  body { position:fixed; inset:0; height:auto; touch-action:manipulation; }
+  #stage { touch-action:none; overflow:hidden; }
+  .overlay, .card { overscroll-behavior:contain; }
+  @media (max-width:560px) { #stage { padding:5px; } .btns { flex-wrap:nowrap; width:100%; } header .btns button { flex:1; padding:7px 2px; font-size:12px; white-space:nowrap; } .card { padding:18px; } }
 </style>
 </head>
 <body>
@@ -80,14 +86,11 @@
   <div class="btns">
     <button id="undo" title="Z / Backspace">↶ Undo</button>
     <button id="restart" title="R">⟳ Restart</button>
-    <button id="newbtn" title="N">🎲 New level</button>
+    <button id="newbtn" title="N">🎲 New</button>
     <button id="menubtn" title="Esc">☰ Menu</button>
   </div>
 </header>
 <div id="stage"><canvas id="cv"></canvas><div id="warn" class="hidden" role="status">Parcel stuck! Undo or restart.</div></div>
-<div id="dpad">
-  <button data-dir="up">▲</button><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button>
-</div>
 <div id="win" class="overlay hidden"><div class="card">
   <h2>Shift complete</h2><div id="stars"></div><p id="wintext"></p>
   <div class="btns" style="justify-content:center"><button id="again">Replay</button><button id="winmenu">Menu</button><button id="next" class="primary">Next level ▶</button></div>

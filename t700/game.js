@@ -510,22 +510,40 @@
     }
   }
 
-  function doMove(dx, dy) {
+  function doMove(dx, dy, max = 1) {
     if (won || anyOverlay()) return;
     vis.fx = dx; vis.fy = dy;
-    const ns = applyMove(lv, state, dx, dy);
-    if (!ns) { bump = 1; bumpDir = [dx, dy]; sound('bump'); return; }
-    let kind = ns.pushes > state.pushes ? 'push' : 'step';
-    ns.letters.forEach((l, i) => { if (l.got && !state.letters[i].got) { spark(l.x + .5, l.y + .5, '#f2a900', 10); kind = 'letter'; } });
-    ns.boxes.forEach((b, i) => { if (b.in && !state.boxes[i].in) { spark(b.x + .5, b.y + .5, '#3b9be0', 24); kind = 'load'; } });
-    if (ns.delivered > state.delivered) {
-      kind = 'post';
-      for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) if (cellAt(lv, x, y) === 'M') spark(x + .5, y + .4, '#e8501f', 22);
+    const before = state, wasStuck = stuck;
+    let kind = null;
+    for (let k = 0; k < max; k++) {
+      const ns = applyMove(lv, state, dx, dy);
+      // a roll never pushes: parcels move only when the robot is right next to them
+      if (!ns || (max > 1 && ns.pushes > state.pushes)) break;
+      if (!kind) kind = 'step';
+      if (ns.pushes > state.pushes) kind = 'push';
+      ns.letters.forEach((l, i) => { if (l.got && !state.letters[i].got) { spark(l.x + .5, l.y + .5, '#f2a900', 10); kind = 'letter'; } });
+      ns.boxes.forEach((b, i) => { if (b.in && !state.boxes[i].in) { spark(b.x + .5, b.y + .5, '#3b9be0', 24); kind = 'load'; } });
+      if (ns.delivered > state.delivered) {
+        kind = 'post';
+        for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) if (cellAt(lv, x, y) === 'M') spark(x + .5, y + .4, '#e8501f', 22);
+      }
+      state = ns;
+      if (isWon(state)) break;
     }
-    const wasStuck = stuck;
-    history.push(state); state = ns; hud();
+    if (!kind) { bump = 1; bumpDir = [dx, dy]; sound('bump'); return; }
+    history.push(before); hud();
     sound(stuck && !wasStuck ? 'warn' : kind);
     if (isWon(state)) finishLevel(); else remember();
+  }
+
+  // Tapping a cell in the robot's row or column sends it that way.
+  function tapAt(clientX, clientY) {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.floor((clientX - r.left) / ts), y = Math.floor((clientY - r.top) / ts);
+    if (x < 0 || y < 0 || x >= lv.w || y >= lv.h) return;
+    const dx = x - state.px, dy = y - state.py;
+    if ((dx && dy) || (!dx && !dy)) return;
+    doMove(Math.sign(dx), Math.sign(dy), Math.abs(dx + dy));
   }
 
   function finishLevel() {
@@ -612,14 +630,16 @@
       '<li><b>Stars:</b> 3 for reaching the target number of moves, 2 for within a quarter more, 1 for finishing. Undone moves do not count.</li>' +
       '<li><b>☾ Night Shift:</b> your lamp lights the floor around you and ahead. Walls show faintly, and small beacons mark the mailbox (red) and the truck (amber). Bumping into a wall turns you without using a move.</li>' +
       '<li><b>Stuck parcel:</b> you are warned when a parcel can no longer reach the truck.</li>' +
-      '<li><b>Controls:</b> arrows or WASD, swipe or on-screen buttons. Z undo, R restart, N new level, Esc menu.</li></ul>');
+      '<li><b>Tap:</b> tap a square in the robot’s row or column and it rolls there, stopping before walls and parcels. To push, stand next to a parcel and tap it. One undo takes back the whole roll.</li>' +
+      '<li><b>Controls:</b> tap or swipe; arrows or WASD. Z undo, R restart, N new level, Esc menu.</li></ul>');
   }
 
   /* ---------- drawing (the depot) ---------- */
 
   function resize() {
     const st = $('stage'), dpr = window.devicePixelRatio || 1;
-    ts = Math.max(20, Math.min(72, Math.floor(Math.min(st.clientWidth / lv.w, st.clientHeight / lv.h))));
+    const pad = parseFloat(getComputedStyle(st).paddingLeft) * 2;
+    ts = Math.max(16, Math.min(72, Math.floor(Math.min((st.clientWidth - pad) / lv.w, (st.clientHeight - pad) / lv.h))));
     canvas.style.width = lv.w * ts + 'px'; canvas.style.height = lv.h * ts + 'px';
     canvas.width = dark.width = lv.w * ts * dpr; canvas.height = dark.height = lv.h * ts * dpr;
     dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -818,7 +838,8 @@
     const dt = Math.min(.05, (time - last) / 1000); last = time;
     if (!lv) { requestAnimationFrame(frame); return; }
     const k = 1 - Math.exp(-dt * 22);
-    vis.px += (state.px - vis.px) * k; vis.py += (state.py - vis.py) * k;
+    const glide = d => Math.max(-dt * 14, Math.min(dt * 14, d * k));
+    vis.px += glide(state.px - vis.px); vis.py += glide(state.py - vis.py);
     state.boxes.forEach((b, i) => {
       const v = vis.b[i]; v.x += (b.x - v.x) * k; v.y += (b.y - v.y) * k;
       v.a += ((b.in ? 0 : 1) - v.a) * k;
@@ -867,18 +888,23 @@
     else if (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && won)) newLevel();
     else if (e.key === 'Escape') showHome();
   });
-  document.querySelectorAll('[data-dir]').forEach(b => {
-    b.addEventListener('pointerdown', e => { e.preventDefault(); const d = DIRS[b.dataset.dir]; doMove(d[0], d[1]); });
+  const stage = $('stage');
+  let down = null;
+  stage.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button > 0) return;
+    down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
   });
-  let t0 = null;
-  canvas.addEventListener('touchstart', e => { t0 = e.touches[0]; }, { passive: true });
-  canvas.addEventListener('touchend', e => {
-    if (!t0) return; const t1 = e.changedTouches[0];
-    const dx = t1.clientX - t0.clientX, dy = t1.clientY - t0.clientY; t0 = null;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
-    if (Math.abs(dx) > Math.abs(dy)) doMove(dx > 0 ? 1 : -1, 0); else doMove(0, dy > 0 ? 1 : -1);
+  stage.addEventListener('pointerup', e => {
+    if (!down || e.pointerId !== down.id || !lv) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    down = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) tapAt(e.clientX, e.clientY);
+    else if (Math.abs(dx) > Math.abs(dy)) doMove(Math.sign(dx), 0);
+    else doMove(0, Math.sign(dy));
   });
-  canvas.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  stage.addEventListener('pointercancel', () => { down = null; });
+  document.addEventListener('touchmove', e => { if (!e.target.closest('.overlay')) e.preventDefault(); }, { passive: false });
 
   $('undo').onclick = undo; $('restart').onclick = restart; $('menubtn').onclick = showHome;
   $('newbtn').onclick = () => newLevel(); $('next').onclick = () => newLevel(); $('again').onclick = restart;
